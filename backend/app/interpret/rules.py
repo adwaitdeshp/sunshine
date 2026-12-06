@@ -6,7 +6,7 @@ placements it was read from, so the UI can show why a statement was made.
 """
 from __future__ import annotations
 
-from ..engine.constants import NAKSHATRAS, RASHI_LORDS, RASHIS
+from ..engine.constants import RASHI_LORDS, RASHIS
 from .tables import (DEBILITATION, DUSTHANAS, EXALTATION, HOUSE_TOPICS, KARAKAS, KENDRAS,
                      LAGNA_TRAITS, MOOLATRIKONA, MOON_TRAITS, NAKSHATRA_TRAITS, NATURAL_BENEFICS,
                      NATURAL_RELATIONS, OWN_SIGNS, SPECIAL_ASPECTS, TRIKONAS, UPACHAYAS)
@@ -39,6 +39,9 @@ class Chart:
 
     def lord_of(self, house: int) -> str:
         return RASHI_LORDS[(self.lagna + house - 1) % 12]
+
+    def sign_of_house(self, house: int) -> int:
+        return (self.lagna + house - 1) % 12
 
     def houses_owned(self, graha: str) -> list[int]:
         return [h for h in range(1, 13) if self.lord_of(h) == graha]
@@ -263,24 +266,6 @@ def manglik(c: Chart) -> dict:
 
 # --------------------------------------------------------------------------- sections
 
-def _lord_in_house(c: Chart, h: int) -> dict:
-    lord = c.lord_of(h)
-    st = strength(c, lord)
-    lh = c.house[lord]
-    if lh in TRIKONAS or lh in KENDRAS:
-        where = f"well placed in the {_ord(lh)} ({HOUSE_TOPICS[lh]})"
-        score = st["score"] + 1
-    elif lh in DUSTHANAS:
-        where = f"in the {_ord(lh)} ({HOUSE_TOPICS[lh]}), a dusthana"
-        score = st["score"] - 1
-    else:
-        where = f"in the {_ord(lh)} ({HOUSE_TOPICS[lh]})"
-        score = st["score"] + (0.5 if lh in UPACHAYAS else 0)
-    text = (f"The {_ord(h)} lord {lord} is {where} and is {st['label']} ({st['dignity']}), "
-            f"so {HOUSE_TOPICS[h]} are expressed through {HOUSE_TOPICS[lh]}.")
-    return _f(text, _tone(score), c.place(lord))
-
-
 def _occupants(c: Chart, h: int) -> list[dict]:
     out = []
     for g in c.occupants(h):
@@ -388,54 +373,14 @@ def current_phase(c: Chart) -> dict:
     return {"id": "current_phase", "title": "Current phase & timing", "summary": summary, "factors": factors}
 
 
-def _area(c: Chart, ident: str, title: str, houses: list[int], karakas: list[str],
-          extra: list[dict] | None = None) -> dict:
-    factors = []
-    for h in houses:
-        factors.append(_lord_in_house(c, h))
-        factors += _occupants(c, h)
-    for k in karakas:
-        st = strength(c, k)
-        factors.append(_f(f"Karaka {k} ({KARAKAS[k]}) is {st['label']}: {', '.join(st['notes'])}.",
-                          _tone(st["score"]), c.place(k)))
-    factors += extra or []
-    pos = sum(f["tone"] == POSITIVE for f in factors)
-    neg = sum(f["tone"] == CHALLENGING for f in factors)
-    outlook = "supportive" if pos - neg >= 2 else "challenging" if neg - pos >= 2 else "mixed"
-    summary = f"Overall {outlook}: {pos} supportive and {neg} challenging indicators from H{', H'.join(map(str, houses))} and {', '.join(karakas)}."
-    return {"id": ident, "title": title, "summary": summary, "outlook": outlook, "factors": factors}
-
-
 def interpret(k: dict) -> dict:
     c = Chart(k)
     yogas = find_yogas(c)
     mg = manglik(c)
-    yoga_for = lambda *names: [_f(f"{y['name']}: {y['text']}", y["tone"], y["basis"])
-                               for y in yogas if any(n in y["name"] for n in names)]
-    rel_extra = []
-    if mg["from_lagna"] or mg["from_moon"]:
-        where = " and ".join(w for w, on in (("Lagna", mg["from_lagna"]), ("Moon", mg["from_moon"])) if on)
-        rel_extra.append(_f(f"Mangal (Kuja) dosha from {where}"
-                            + ("; mitigated by Mars's own dignity." if mg["mitigated_by_dignity"] else "."),
-                            NEUTRAL if mg["mitigated_by_dignity"] else CHALLENGING, mg["basis"]))
-    d9_7 = RASHI_LORDS[(c.d9_lagna + 6) % 12]
-    rel_extra.append(_f(f"In the Navamsa (D9), the 7th lord is {d9_7}, placed in "
-                        f"{_short(c.d9_sign[d9_7])} ({dignity(d9_7, c.d9_sign[d9_7])}).",
-                        _tone(DIGNITY_SCORE[dignity(d9_7, c.d9_sign[d9_7])]),
-                        f"D9 Lagna {_short(c.d9_lagna)}"))
-    health_extra = []
-    paksha = k["panchang"]["tithi"]["paksha"]
-    health_extra.append(_f(f"Moon born in {paksha} paksha "
-                           + ("(waxing, stronger for resilience)." if paksha == "Shukla"
-                              else "(waning; protect emotional and physical reserves)."),
-                           POSITIVE if paksha == "Shukla" else NEUTRAL, f"Tithi {k['panchang']['tithi']['name']}"))
-    sections = [
-        personality(c),
-        current_phase(c),
-        _area(c, "career", "Career", [10], ["Sun", "Saturn"], yoga_for("Raja", "Yogakaraka", "Pancha")),
-        _area(c, "finance", "Finance", [2, 11], ["Jupiter"], yoga_for("Dhana", "Chandra-Mangala")),
-        _area(c, "relationships", "Relationships", [7], ["Venus"], rel_extra),
-        _area(c, "health", "Health", [1, 6, 8], ["Sun", "Moon"], health_extra),
+    from .areas import natal_area
+    sections = [personality(c), current_phase(c)] + [
+        natal_area(c, a, strength, yogas, _ord, _short)
+        for a in ("career", "finance", "relationships", "health")
     ]
     return {
         "engine": "parashari-rules",
@@ -445,5 +390,6 @@ def interpret(k: dict) -> dict:
         "manglik": mg,
         "sections": sections,
         "disclaimer": ("Rule-based Parashari reading generated from the calculated chart. "
-                       "It is indicative, not deterministic, and does not replace a full consultation."),
+                       "It is indicative, not deterministic, and does not replace a full consultation. "
+                       "Sunshine Kundli, created by Adwait Deshpande."),
     }

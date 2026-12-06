@@ -112,6 +112,18 @@ export interface Kundli {
     current: { mahadasha?: Period; antardasha?: Period; pratyantardasha?: Period };
     mahadashas: Mahadasha[];
   };
+  avakhada: {
+    janma_rashi: string; rashi_lord: string; janma_nakshatra: string; nakshatra_pada: number; nakshatra_lord: string;
+    janma_tithi: string; varna: string; vashya: string; yoni: string; gana: string; nadi: string; tatva: string;
+    paya: string; basis: string;
+  };
+  ashtakavarga: {
+    bav: Record<string, number[]>;
+    sav: number[];
+    sav_by_house: number[];
+    bav_totals: Record<string, number>;
+    sav_total: number;
+  };
   transits: {
     as_of_local: string;
     chandra_lagna: string;
@@ -128,11 +140,14 @@ export interface Factor {
   basis: string;
 }
 
+export type Rating = "Excellent" | "Good" | "Mixed" | "Testing" | "Difficult";
+
 export interface Section {
   id: string;
   title: string;
   summary: string;
   outlook?: "supportive" | "mixed" | "challenging";
+  rating?: Rating;
   factors: Factor[];
 }
 
@@ -155,14 +170,48 @@ export interface Interpretation {
   disclaimer: string;
 }
 
+export interface MonthFactor extends Factor {
+  value: number;
+}
+
+export interface MonthArea {
+  title: string;
+  rating: Rating;
+  outlook: "supportive" | "mixed" | "challenging";
+  score: number;
+  summary: string;
+  factors: MonthFactor[];
+}
+
+export interface MonthPrediction {
+  month: string; // YYYY-MM
+  label: string;
+  rating: Rating;
+  tone: "favourable" | "mixed" | "demanding";
+  score: number;
+  summary: string;
+  dasha: {
+    mahadasha: string | null;
+    antardasha: string | null;
+    pratyantardasha: string | null;
+    pratyantardashas: { md: string; ad: string; lord: string; start: string; end: string }[];
+  };
+  areas: Record<"career" | "finance" | "relationships" | "health", MonthArea>;
+  key_dates: { at: string; text: string }[];
+  remedies: { graha: string; text: string; why: string }[];
+}
+
 export interface KundliResponse {
   kundli: Kundli;
   interpretation: Interpretation;
+  monthly: { method: string; months: MonthPrediction[] };
 }
 
 export interface PlaceResult {
   name: string;
   label: string;
+  state: string;
+  district: string;
   country: string;
   country_code: string;
   latitude: number;

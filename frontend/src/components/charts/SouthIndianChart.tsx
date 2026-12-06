@@ -1,3 +1,4 @@
+import { CREATOR } from "@/lib/brand";
 import { SIGN_SHORT } from "@/lib/format";
 import { BodyLabels, type ChartModel } from "./common";
 
@@ -17,7 +18,7 @@ export function SouthIndianChart({ model }: { model: ChartModel }) {
   model.houseSigns.forEach((s, h) => (bySign[s - 1] = model.houseBodies[h]));
 
   return (
-    <svg viewBox="-4 -4 408 408" role="img" aria-label={`${model.title}, South Indian style`}
+    <svg viewBox="-4 -4 408 422" role="img" aria-label={`${model.title}, South Indian style`}
       className="w-full h-auto select-none">
       <rect x={0} y={0} width={400} height={400} fill="#fffbeb" stroke="#92400e" strokeWidth={2} />
       {SIGN_CELL.map(([c, r], s) => {
@@ -53,6 +54,9 @@ export function SouthIndianChart({ model }: { model: ChartModel }) {
       </text>
       <text x={200} y={218} textAnchor="middle" fontSize={11} fill="#a16207">
         South Indian
+      </text>
+      <text x={400} y={414} textAnchor="end" fontSize={9} fill="#a8a29e">
+        Sunshine Kundli · by {CREATOR}
       </text>
     </svg>
   );

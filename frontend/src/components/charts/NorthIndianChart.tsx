@@ -1,3 +1,4 @@
+import { CREATOR } from "@/lib/brand";
 import { BodyLabels, type ChartModel } from "./common";
 
 // North Indian (diamond) chart: houses are fixed, signs rotate.
@@ -27,7 +28,7 @@ const HOUSES: { poly: K[]; label: [number, number]; sign: [number, number]; perC
 
 export function NorthIndianChart({ model }: { model: ChartModel }) {
   return (
-    <svg viewBox={`-4 -4 ${S + 8} ${S + 8}`} role="img" aria-label={`${model.title}, North Indian style`}
+    <svg viewBox={`-4 -4 ${S + 8} ${S + 22}`} role="img" aria-label={`${model.title}, North Indian style`}
       className="w-full h-auto select-none">
       <rect x={0} y={0} width={S} height={S} fill="#fffbeb" stroke="#92400e" strokeWidth={2} />
       {HOUSES.map((h, i) => (
@@ -47,6 +48,9 @@ export function NorthIndianChart({ model }: { model: ChartModel }) {
       ))}
       <text x={200} y={140} textAnchor="middle" fontSize={10} fill="#b45309" opacity={0.8}>
         {model.ascLabel ?? "Asc"}
+      </text>
+      <text x={S} y={S + 14} textAnchor="end" fontSize={9} fill="#a8a29e">
+        Sunshine Kundli · by {CREATOR}
       </text>
     </svg>
   );

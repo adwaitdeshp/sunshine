@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { BirthForm } from "@/components/BirthForm";
 import { DashaTimeline } from "@/components/DashaTimeline";
+import { MonthlyPredictions } from "@/components/MonthlyPredictions";
 import { NarrativePanel, Predictions } from "@/components/Predictions";
-import { BirthSummary, Card, PanchangCard, PlanetTable, TransitTable } from "@/components/Tables";
+import { AshtakavargaTable, AvakhadaCard, BirthSummary, Card, PanchangCard, PlanetTable, TransitTable } from "@/components/Tables";
 import { divisionalModel, KundliChart, transitModel, type ChartStyle } from "@/components/charts/KundliChart";
 import { getConfig, getKundli } from "@/lib/api";
 import { fmtDateTime, signEnglish } from "@/lib/format";
 import type { BirthInput, KundliResponse } from "@/lib/types";
+import { CREATOR } from "@/lib/brand";
 
 export default function Home() {
   const [style, setStyle] = useState<ChartStyle>("north");
@@ -46,6 +48,7 @@ export default function Home() {
           <p className="text-sm text-stone-600">
             Vedic birth chart · Swiss Ephemeris, sidereal Lahiri, whole sign houses
           </p>
+          <p className="mt-1 text-sm font-medium text-amber-800">Created by {CREATOR}</p>
         </div>
       </header>
 
@@ -73,6 +76,9 @@ export default function Home() {
             <PanchangCard k={k} />
           </div>
 
+          <AvakhadaCard k={k} />
+          <AshtakavargaTable k={k} />
+
           <Card title="Vimshottari Dasha" right={<span className="text-xs text-stone-500">365.25-day years · red marks the current period</span>}>
             <DashaTimeline k={k} />
           </Card>
@@ -97,6 +103,11 @@ export default function Home() {
           <section className="space-y-3">
             <h2 className="text-xl font-semibold text-amber-900">Predictions (Parashari rules)</h2>
             <Predictions interp={data.interpretation} />
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl font-semibold text-amber-900">Monthly predictions (next 12 months)</h2>
+            <MonthlyPredictions months={data.monthly.months} method={data.monthly.method} />
           </section>
 
           <Card title="AI narrative (optional)">
