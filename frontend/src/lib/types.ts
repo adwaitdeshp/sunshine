@@ -205,6 +205,7 @@ export interface KundliResponse {
   kundli: Kundli;
   interpretation: Interpretation;
   monthly: { method: string; months: MonthPrediction[] };
+  i18n?: { lang: string; terms: Record<string, string> };
 }
 
 export interface PlaceResult {

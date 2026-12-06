@@ -10,16 +10,18 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from ..brand import APP_NAME, COPYRIGHT, CREATOR, LICENSE_NAME, SOURCE_URL
 
 from ..engine import compute_kundli, place_from_coords, resolve_place
+from ..i18n import LANGUAGES, catalog, language_list, use_lang
 from ..interpret import interpret
 from ..engine.monthly import monthly_transits
 from ..interpret.llm import get_provider
 from ..interpret.monthly import monthly_predictions
+from ..pdf import PdfUnavailable, render_pdf
 from .places import search_places
 
 @asynccontextmanager
@@ -81,6 +83,7 @@ class BirthIn(BaseModel):
     node: Literal["true", "mean"] = "true"
     sunrise_mode: Literal["drik", "hindu"] = "drik"
     fold: Literal[0, 1] = 0
+    lang: Literal[tuple(LANGUAGES)] = "en"  # language for prediction text and terms
 
     @field_validator("date")
     @classmethod
@@ -138,10 +141,44 @@ def _monthly(k: dict, node: str, months: int = 12) -> dict:
     return monthly_predictions(k, snaps)
 
 
+def i18n_payload(lang: str) -> dict:
+    """Term translations for the frontend (planet, sign, nakshatra names...)."""
+    return {"lang": lang, "terms": catalog(lang)["terms"], "languages": language_list()}
+
+
+@app.get("/api/i18n")
+def i18n(lang: str = Query("en", max_length=8)):
+    if lang not in LANGUAGES:
+        raise HTTPException(404, "Unknown language")
+    return i18n_payload(lang)
+
+
 @app.post("/api/kundli")
 def kundli(b: BirthIn):
     k = _compute(b)
-    return {"kundli": k, "interpretation": interpret(k), "monthly": _monthly(k, b.node)}
+    with use_lang(b.lang):
+        return {"kundli": k, "interpretation": interpret(k), "monthly": _monthly(k, b.node),
+                "i18n": i18n_payload(b.lang)}
+
+
+class PdfIn(BirthIn):
+    chart_style: Literal["north", "south"] = "north"
+
+
+@app.post("/api/pdf")
+def pdf(b: PdfIn):
+    """Full Kundli report as a PDF in the chosen language, watermarked
+    "Created by Adwait Deshpande" on every page. Nothing is stored."""
+    k = _compute(b)
+    with use_lang(b.lang):
+        try:
+            data = render_pdf(k, interpret(k), _monthly(k, b.node), b.chart_style)
+        except PdfUnavailable as e:
+            raise HTTPException(503, f"PDF export is not available on this server: {e}") from e
+    stamp = k["birth"]["local_time"][:10]
+    return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="sunshine-kundli-{stamp}-{b.lang}.pdf"',
+        "Cache-Control": "no-store"})
 
 
 @app.post("/api/narrative")

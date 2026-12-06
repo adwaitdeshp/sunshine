@@ -19,3 +19,6 @@ the output of any copy or modified version of this program.
 
 This product uses the Swiss Ephemeris (pyswisseph) and its data files,
 Copyright (C) Astrodienst AG, Switzerland, used under the GNU AGPL.
+
+The PDF report bundles Noto Sans fonts (backend/app/pdf/fonts), Copyright 2022
+The Noto Project Authors, used under the SIL Open Font License 1.1 (OFL.txt).

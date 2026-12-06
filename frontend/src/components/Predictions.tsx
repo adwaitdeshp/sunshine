@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getNarrative } from "@/lib/api";
 import type { BirthInput, Interpretation, Tone } from "@/lib/types";
 import { Card } from "./Tables";
+import { useI18n } from "@/lib/i18n";
 import { RATING_STYLE } from "./MonthlyPredictions";
 
 const TONE_STYLE: Record<Tone, string> = {
@@ -22,6 +23,7 @@ const OUTLOOK: Record<string, string> = {
 
 export function Predictions({ interp }: { interp: Interpretation }) {
   const [openId, setOpenId] = useState<string>(interp.sections[0]?.id);
+  const { t, term } = useI18n();
   return (
     <div className="space-y-6">
       <div className="grid gap-4 lg:grid-cols-2">
@@ -36,7 +38,7 @@ export function Predictions({ interp }: { interp: Interpretation }) {
                   <p className="mt-1 text-sm text-stone-700">{s.summary}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {s.rating ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${RATING_STYLE[s.rating]}`}>{s.rating}</span> : s.outlook && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${OUTLOOK[s.outlook]}`}>{s.outlook}</span>}
+                  {s.rating ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${RATING_STYLE[s.rating]}`}>{term(s.rating)}</span> : s.outlook && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${OUTLOOK[s.outlook]}`}>{term(s.outlook)}</span>}
                   <span className="text-stone-400">{open ? "−" : "+"}</span>
                 </div>
               </button>
@@ -59,8 +61,8 @@ export function Predictions({ interp }: { interp: Interpretation }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Yogas detected">
-          {interp.yogas.length === 0 ? <p className="text-sm text-stone-500">No classical yogas from the rule set.</p> : (
+        <Card title={t("yogasDetected")}>
+          {interp.yogas.length === 0 ? <p className="text-sm text-stone-500">{t("noYogas")}</p> : (
             <ul className="space-y-2">
               {interp.yogas.map((y, i) => (
                 <li key={i} className={`rounded-lg border px-3 py-2 text-sm ${TONE_STYLE[y.tone]}`}>
@@ -71,17 +73,17 @@ export function Predictions({ interp }: { interp: Interpretation }) {
             </ul>
           )}
         </Card>
-        <Card title="Graha strength (heuristic)" right={<span className="text-xs text-stone-500">dignity, house, combustion, D9</span>}>
+        <Card title={t("grahaStrength")} right={<span className="text-xs text-stone-500">{t("strengthNote")}</span>}>
           <table className="min-w-full text-sm">
             <tbody className="divide-y divide-amber-50">
               {interp.strengths.map((s) => (
                 <tr key={s.graha}>
-                  <td className="py-1.5 pr-2 font-semibold">{s.graha}</td>
-                  <td className="py-1.5 pr-2 text-stone-700">{s.dignity}</td>
-                  <td className="py-1.5 pr-2 text-stone-500">H{s.house}{s.houses_owned.length ? ` · rules ${s.houses_owned.join(", ")}` : ""}</td>
+                  <td className="py-1.5 pr-2 font-semibold">{term(s.graha)}</td>
+                  <td className="py-1.5 pr-2 text-stone-700">{term(s.dignity)}</td>
+                  <td className="py-1.5 pr-2 text-stone-500">H{s.house}{s.houses_owned.length ? ` · ${t("rules", { list: s.houses_owned.join(", ") })}` : ""}</td>
                   <td className="py-1.5 text-right">
                     <span className={`rounded px-2 py-0.5 text-xs ${s.label === "strong" || s.label === "good" ? "bg-emerald-100 text-emerald-800" : s.label === "weak" ? "bg-orange-100 text-orange-800" : "bg-stone-100 text-stone-700"}`}>
-                      {s.label} ({s.score})
+                      {term(s.label)} ({s.score})
                     </span>
                   </td>
                 </tr>
@@ -121,13 +123,8 @@ function MiniMarkdown({ text }: { text: string }) {
 
 export function NarrativePanel({ input, provider }: { input: BirthInput; provider: string | null }) {
   const [state, setState] = useState<{ loading: boolean; text?: string; model?: string; error?: string }>({ loading: false });
-  if (!provider)
-    return (
-      <p className="text-sm text-stone-500">
-        Optional AI narrative is off. Set <code className="rounded bg-stone-100 px-1">SUNSHINE_LLM_PROVIDER</code> on the
-        backend (anthropic or gemini) to enable it. The model only receives the computed chart JSON and the rule-based reading.
-      </p>
-    );
+  const { t } = useI18n();
+  if (!provider) return <p className="text-sm text-stone-500">{t("aiOff")}</p>;
   return (
     <div className="space-y-3">
       <button type="button" disabled={state.loading}
@@ -141,13 +138,13 @@ export function NarrativePanel({ input, provider }: { input: BirthInput; provide
           }
         }}
         className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-60">
-        {state.loading ? "Writing narrative…" : state.text ? "Regenerate narrative" : `Generate narrative with ${provider}`}
+        {state.loading ? t("writing") : state.text ? t("regenerate") : t("generateWith", { p: provider })}
       </button>
       {state.error && <p className="text-sm text-red-700">{state.error}</p>}
       {state.text && (
         <div>
           <MiniMarkdown text={state.text} />
-          <p className="mt-2 text-xs text-stone-500">Narrative by {state.model}, grounded in the calculated chart JSON.</p>
+          <p className="mt-2 text-xs text-stone-500">{t("narrativeBy", { model: state.model ?? "" })}</p>
         </div>
       )}
     </div>

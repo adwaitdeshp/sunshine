@@ -1,4 +1,5 @@
 import { CREATOR } from "@/lib/brand";
+import { useI18n } from "@/lib/i18n";
 import { BodyLabels, type ChartModel } from "./common";
 
 // North Indian (diamond) chart: houses are fixed, signs rotate.
@@ -27,6 +28,7 @@ const HOUSES: { poly: K[]; label: [number, number]; sign: [number, number]; perC
 ];
 
 export function NorthIndianChart({ model }: { model: ChartModel }) {
+  const { t, term } = useI18n();
   return (
     <svg viewBox={`-4 -4 ${S + 8} ${S + 22}`} role="img" aria-label={`${model.title}, North Indian style`}
       className="w-full h-auto select-none">
@@ -34,7 +36,7 @@ export function NorthIndianChart({ model }: { model: ChartModel }) {
       {HOUSES.map((h, i) => (
         <polygon key={i} points={h.poly.map((k) => P[k].join(",")).join(" ")}
           fill={i === 0 ? "#fef3c7" : "transparent"} stroke="#92400e" strokeWidth={1.5}>
-          <title>{`House ${i + 1}`}</title>
+          <title>{`${t("house")} ${i + 1}`}</title>
         </polygon>
       ))}
       {HOUSES.map((h, i) => (
@@ -47,7 +49,7 @@ export function NorthIndianChart({ model }: { model: ChartModel }) {
         </g>
       ))}
       <text x={200} y={140} textAnchor="middle" fontSize={10} fill="#b45309" opacity={0.8}>
-        {model.ascLabel ?? "Asc"}
+        {term(model.ascLabel ?? "Asc")}
       </text>
       <text x={S} y={S + 14} textAnchor="end" fontSize={9} fill="#a8a29e">
         Sunshine Kundli · by {CREATOR}

@@ -7,6 +7,7 @@ placements it was read from, so the UI can show why a statement was made.
 from __future__ import annotations
 
 from ..engine.constants import RASHI_LORDS, RASHIS
+from ..i18n import T, join_and, ordinal, term
 from .tables import (DEBILITATION, DUSTHANAS, EXALTATION, HOUSE_TOPICS, KARAKAS, KENDRAS,
                      LAGNA_TRAITS, MOOLATRIKONA, MOON_TRAITS, NAKSHATRA_TRAITS, NATURAL_BENEFICS,
                      NATURAL_RELATIONS, OWN_SIGNS, SPECIAL_ASPECTS, TRIKONAS, UPACHAYAS)
@@ -17,11 +18,17 @@ POSITIVE, NEUTRAL, CHALLENGING = "positive", "neutral", "challenging"
 
 
 def _short(sign_idx0: int) -> str:
-    return RASHIS[sign_idx0].split("(")[-1].rstrip(")")
+    """Sign name for text, in the active language ("Taurus" / "वृषभ")."""
+    return term(RASHIS[sign_idx0].split("(")[-1].rstrip(")"))
 
 
 def _ord(n: int) -> str:
-    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+    return ordinal(n)
+
+
+def _hs(houses) -> str:
+    """House list for text: "H2, H7"."""
+    return ", ".join(f"H{h}" for h in houses)
 
 
 class Chart:
@@ -56,14 +63,15 @@ class Chart:
         p = self.g[graha]
         extra = []
         if p["retrograde"] and graha not in ("Rahu", "Ketu"):
-            extra.append("retrograde")
+            extra.append(term("retrograde"))
         if p.get("combustion") and p["combustion"]["is_combust"]:
-            extra.append("combust")
+            extra.append(term("combust"))
         d = dignity(graha, self.sign[graha])
         if d not in ("neutral sign",):
-            extra.insert(0, d)
+            extra.insert(0, term(d))
         tail = f" ({', '.join(extra)})" if extra else ""
-        return f"{graha} in H{self.house[graha]} {_short(self.sign[graha])} {p['degree_dms']}{tail}"
+        return T("{graha} in H{house} {sign} {deg}", graha=term(graha), house=self.house[graha],
+                 sign=_short(self.sign[graha]), deg=p["degree_dms"]) + tail
 
     def aspects_on(self, house: int) -> list[str]:
         out = []
@@ -141,34 +149,40 @@ def _f(text: str, tone: str, basis: str) -> dict:
 
 # --------------------------------------------------------------------------- yogas
 
+def _pairs_txt(pairs) -> str:
+    return "; ".join(T("{a} + {b} by {rel}", a=term(a), b=term(b), rel=term(r)) for a, b, r in pairs)
+
+
 def find_yogas(c: Chart) -> list[dict]:
+    """Yoga names stay canonical English (other modules match on them); the
+    `text` and `basis` are in the active language. interpret() localises names."""
     y = []
     # Gajakesari: Jupiter in a kendra from the Moon
     hm = c.house_from_moon("Jupiter")
     if hm in KENDRAS:
         y.append({"name": "Gajakesari Yoga", "tone": POSITIVE,
-                  "text": "Jupiter in a kendra from the Moon: respect, sound judgement and protection.",
-                  "basis": f"Jupiter is {_ord(hm)} from the Moon"})
+                  "text": T("Jupiter in a kendra from the Moon: respect, sound judgement and protection."),
+                  "basis": T("Jupiter is {n} from the Moon", n=_ord(hm))})
     # Budhaditya
     if c.sign["Sun"] == c.sign["Mercury"]:
         comb = c.g["Mercury"]["combustion"]["is_combust"]
         y.append({"name": "Budhaditya Yoga", "tone": NEUTRAL if comb else POSITIVE,
-                  "text": "Sun and Mercury together: intelligence and communication skill"
-                          + (" (Mercury is combust, so the result is muted)." if comb else "."),
-                  "basis": f"Sun and Mercury in {_short(c.sign['Sun'])}"})
+                  "text": T("Sun and Mercury together: intelligence and communication skill (Mercury is combust, so the result is muted).")
+                  if comb else T("Sun and Mercury together: intelligence and communication skill."),
+                  "basis": T("Sun and Mercury in {sign}", sign=_short(c.sign["Sun"]))})
     # Pancha Mahapurusha
     mp = {"Mars": "Ruchaka", "Mercury": "Bhadra", "Jupiter": "Hamsa", "Venus": "Malavya", "Saturn": "Shasha"}
     for g, name in mp.items():
         d = dignity(g, c.sign[g])
         if c.house[g] in KENDRAS and d in ("exalted", "own sign", "moolatrikona"):
             y.append({"name": f"{name} Yoga (Pancha Mahapurusha)", "tone": POSITIVE,
-                      "text": f"{g} {d} in a kendra amplifies {KARAKAS[g]}.",
+                      "text": T("{g} {d} in a kendra amplifies {karaka}.", g=term(g), d=term(d), karaka=T(KARAKAS[g])),
                       "basis": c.place(g)})
     # Chandra-Mangala
     if c.sign["Moon"] == c.sign["Mars"]:
         y.append({"name": "Chandra-Mangala Yoga", "tone": POSITIVE,
-                  "text": "Moon with Mars: drive to earn and enterprising instincts.",
-                  "basis": f"Moon and Mars in {_short(c.sign['Moon'])}"})
+                  "text": T("Moon with Mars: drive to earn and enterprising instincts."),
+                  "basis": T("Moon and Mars in {sign}", sign=_short(c.sign["Moon"]))})
     # Raja yoga: kendra lord with trikona lord (conjunction, exchange or mutual aspect)
     kendra_lords = {c.lord_of(h) for h in (1, 4, 7, 10)}
     trikona_lords = {c.lord_of(h) for h in (1, 5, 9)}
@@ -176,35 +190,35 @@ def find_yogas(c: Chart) -> list[dict]:
         owned = set(c.houses_owned(g))
         if owned & {4, 7, 10} and owned & {5, 9}:
             y.append({"name": "Yogakaraka", "tone": POSITIVE,
-                      "text": f"{g} rules both a kendra and a trikona for this Lagna and is the chart's yogakaraka.",
-                      "basis": f"{g} rules H{', H'.join(map(str, sorted(owned)))}"})
+                      "text": T("{g} rules both a kendra and a trikona for this Lagna and is the chart's yogakaraka.", g=term(g)),
+                      "basis": T("{g} rules {houses}", g=term(g), houses=_hs(sorted(owned)))})
     rj = _linked_pairs(c, kendra_lords, trikona_lords)
     if rj:
         y.append({"name": "Raja Yoga", "tone": POSITIVE,
-                  "text": "Kendra and trikona lords are linked ("
-                          + "; ".join(f"{a} + {b} by {r}" for a, b, r in rj) + "): support for status and authority.",
+                  "text": T("Kendra and trikona lords are linked ({pairs}): support for status and authority.",
+                            pairs=_pairs_txt(rj)),
                   "basis": "; ".join(sorted({c.place(g) for a, b, _ in rj for g in (a, b)}))})
     # Dhana yoga: lords of 2/11 with lords of 5/9
     dh = _linked_pairs(c, {c.lord_of(2), c.lord_of(11)}, {c.lord_of(5), c.lord_of(9)})
     if dh:
         y.append({"name": "Dhana Yoga", "tone": POSITIVE,
-                  "text": "Wealth lords (2nd/11th) are linked with fortune lords (5th/9th) ("
-                          + "; ".join(f"{a} + {b} by {r}" for a, b, r in dh) + "): capacity to accumulate.",
+                  "text": T("Wealth lords (2nd/11th) are linked with fortune lords (5th/9th) ({pairs}): capacity to accumulate.",
+                            pairs=_pairs_txt(dh)),
                   "basis": "; ".join(sorted({c.place(g) for a, b, _ in dh for g in (a, b)}))})
     # Viparita Raja yoga
     for h, name in ((6, "Harsha"), (8, "Sarala"), (12, "Vimala")):
         lord = c.lord_of(h)
         if c.house[lord] in DUSTHANAS:
             y.append({"name": f"{name} Yoga (Viparita Raja)", "tone": POSITIVE,
-                      "text": f"Lord of the {_ord(h)} in a dusthana: success that comes out of adversity.",
+                      "text": T("Lord of the {n} in a dusthana: success that comes out of adversity.", n=_ord(h)),
                       "basis": c.place(lord)})
     # Parivartana (sign exchange)
     for i, a in enumerate(SEVEN):
         for b in SEVEN[i + 1:]:
             if c.sign[a] in OWN_SIGNS[b] and c.sign[b] in OWN_SIGNS[a]:
                 y.append({"name": "Parivartana Yoga", "tone": NEUTRAL,
-                          "text": f"{a} and {b} exchange signs, binding the houses they rule "
-                                  f"(H{c.house[a]} and H{c.house[b]}).",
+                          "text": T("{a} and {b} exchange signs, binding the houses they rule (H{ha} and H{hb}).",
+                                    a=term(a), b=term(b), ha=c.house[a], hb=c.house[b]),
                           "basis": f"{c.place(a)}; {c.place(b)}"})
     # Neecha Bhanga
     for g in SEVEN:
@@ -215,8 +229,8 @@ def find_yogas(c: Chart) -> list[dict]:
                       if c.house[x] in KENDRAS or c.house_from_moon(x) in KENDRAS]
             if cancel:
                 y.append({"name": "Neecha Bhanga Raja Yoga", "tone": POSITIVE,
-                          "text": f"{g}'s debilitation is cancelled by {', '.join(sorted(cancel))} in a kendra: "
-                                  "early struggle that turns into strength.",
+                          "text": T("{g}'s debilitation is cancelled by {by} in a kendra: early struggle that turns into strength.",
+                                    g=term(g), by=join_and(term(x) for x in sorted(cancel))),
                           "basis": c.place(g)})
     # Kemadruma
     others = [g for g in ("Mars", "Mercury", "Jupiter", "Venus", "Saturn")]
@@ -224,9 +238,10 @@ def find_yogas(c: Chart) -> list[dict]:
     if not adj:
         cancelled = [g for g in others if c.house[g] in KENDRAS or c.house_from_moon(g) in KENDRAS]
         y.append({"name": "Kemadruma Yoga", "tone": NEUTRAL if cancelled else CHALLENGING,
-                  "text": "No planet beside the Moon: periods of emotional isolation"
-                          + (f"; cancelled by {', '.join(cancelled)} in a kendra." if cancelled else "."),
-                  "basis": "no graha (excluding Sun and nodes) in 2nd, 12th or with the Moon"})
+                  "text": T("No planet beside the Moon: periods of emotional isolation; cancelled by {by} in a kendra.",
+                            by=join_and(term(x) for x in cancelled))
+                  if cancelled else T("No planet beside the Moon: periods of emotional isolation."),
+                  "basis": T("no graha (excluding Sun and nodes) in 2nd, 12th or with the Moon")})
     return y
 
 
@@ -261,7 +276,7 @@ def manglik(c: Chart) -> dict:
     d = dignity("Mars", c.sign["Mars"])
     mitigated = d in ("own sign", "exalted", "moolatrikona")
     return {"from_lagna": from_lagna, "from_moon": from_moon, "mitigated_by_dignity": mitigated,
-            "basis": f"Mars is {_ord(hl)} from Lagna and {_ord(hm)} from the Moon"}
+            "basis": T("Mars is {l} from Lagna and {m} from the Moon", l=_ord(hl), m=_ord(hm))}
 
 
 # --------------------------------------------------------------------------- sections
@@ -272,8 +287,9 @@ def _occupants(c: Chart, h: int) -> list[dict]:
         st = strength(c, g)
         benefic = g in NATURAL_BENEFICS
         score = st["score"] + (0.5 if benefic else -0.5 if h not in UPACHAYAS else 0.5)
-        out.append(_f(f"{g} occupies the {_ord(h)}, adding {KARAKAS[g]} to {HOUSE_TOPICS[h].split(',')[0]} "
-                      f"({st['label']}).", _tone(score), c.place(g)))
+        out.append(_f(T("{g} occupies the {n}, adding {karaka} to {topic} ({label}).", g=term(g), n=_ord(h),
+                        karaka=T(KARAKAS[g]), topic=T(HOUSE_TOPICS[h].split(',')[0]), label=term(st["label"])),
+                      _tone(score), c.place(g)))
     return out
 
 
@@ -283,24 +299,28 @@ def personality(c: Chart) -> dict:
     deity, nature, kw = NAKSHATRA_TRAITS[nak["index"] - 1]
     ll = strength(c, lagna_lord)
     factors = [
-        _f(LAGNA_TRAITS[c.lagna], NEUTRAL, f"Lagna {_short(c.lagna)} {c.k['lagna']['degree_dms']}"),
-        _f(f"Lagna lord {lagna_lord} sits in the {_ord(c.house[lagna_lord])} house: "
-           f"life energy flows towards {HOUSE_TOPICS[c.house[lagna_lord]]}. It is {ll['label']}.",
+        _f(T(LAGNA_TRAITS[c.lagna]), NEUTRAL, T("Lagna {sign} {deg}", sign=_short(c.lagna), deg=c.k["lagna"]["degree_dms"])),
+        _f(T("Lagna lord {lord} sits in the {n} house: life energy flows towards {topic}. It is {label}.",
+             lord=term(lagna_lord), n=_ord(c.house[lagna_lord]), topic=T(HOUSE_TOPICS[c.house[lagna_lord]]),
+             label=term(ll["label"])),
            _tone(ll["score"]), c.place(lagna_lord)),
-        _f(MOON_TRAITS[c.moon_sign], NEUTRAL, c.place("Moon")),
-        _f(f"Janma nakshatra {nak['name']} pada {nak['pada']} (deity {deity}, {nature} nature): {kw}.",
-           NEUTRAL, f"Moon in {nak['name']} pada {nak['pada']}, ruled by {nak['lord']}"),
+        _f(T(MOON_TRAITS[c.moon_sign]), NEUTRAL, c.place("Moon")),
+        _f(T("Janma nakshatra {nak} pada {pada} (deity {deity}, {nature} nature): {kw}.", nak=term(nak["name"]),
+             pada=nak["pada"], deity=term(deity), nature=term(nature), kw=T(kw)),
+           NEUTRAL, T("Moon in {nak} pada {pada}, ruled by {lord}", nak=term(nak["name"]), pada=nak["pada"],
+                      lord=term(nak["lord"]))),
     ]
     factors += _occupants(c, 1)
     asp = [g for g in c.aspects_on(1) if c.house[g] != 1]
     if asp:
         ben = [g for g in asp if g in NATURAL_BENEFICS]
-        factors.append(_f(f"Lagna is aspected by {', '.join(asp)}.",
+        factors.append(_f(T("Lagna is aspected by {by}.", by=join_and(term(g) for g in asp)),
                           POSITIVE if ben and len(ben) >= len(asp) / 2 else NEUTRAL,
-                          "graha drishti on H1"))
-    summary = (f"{_short(c.lagna)} Lagna with {_short(c.moon_sign)} Moon in {nak['name']}. "
-               f"Lagna lord {lagna_lord} is {ll['label']} in the {_ord(c.house[lagna_lord])}.")
-    return {"id": "personality", "title": "Personality & core nature", "summary": summary, "factors": factors}
+                          T("graha drishti on H1")))
+    summary = T("{lagna} Lagna with {moon} Moon in {nak}. Lagna lord {lord} is {label} in the {n}.",
+                lagna=_short(c.lagna), moon=_short(c.moon_sign), nak=term(nak["name"]), lord=term(lagna_lord),
+                label=term(ll["label"]), n=_ord(c.house[lagna_lord]))
+    return {"id": "personality", "title": T("Personality & core nature"), "summary": summary, "factors": factors}
 
 
 def _dasha_lord_reading(c: Chart, level: str, lord: str) -> dict:
@@ -308,16 +328,17 @@ def _dasha_lord_reading(c: Chart, level: str, lord: str) -> dict:
     owned = c.houses_owned(lord)
     if lord in ("Rahu", "Ketu"):
         disp = RASHI_LORDS[c.sign[lord]]
-        owned_txt = f"acts for its dispositor {disp} (rules H{', H'.join(map(str, c.houses_owned(disp)))})"
+        owned_txt = T("acts for its dispositor {disp} (rules {houses})", disp=term(disp),
+                      houses=_hs(c.houses_owned(disp)))
     else:
-        owned_txt = f"rules H{', H'.join(map(str, owned))}"
+        owned_txt = T("rules {houses}", houses=_hs(owned))
     good = [h for h in owned if h in KENDRAS | TRIKONAS | {11}]
     bad = [h for h in owned if h in DUSTHANAS]
     score = st["score"] + 0.5 * len(good) - 0.5 * len(bad)
-    topics = "; ".join(HOUSE_TOPICS[h] for h in owned) or KARAKAS[lord]
-    text = (f"{level} of {lord}: {lord} {owned_txt} and sits in the {_ord(c.house[lord])}. "
-            f"Expect themes of {topics}, played out through {HOUSE_TOPICS[c.house[lord]]}. "
-            f"{lord} is {st['label']} here.")
+    topics = "; ".join(T(HOUSE_TOPICS[h]) for h in owned) or T(KARAKAS[lord])
+    text = T("{level} of {lord}: {lord} {owned} and sits in the {n}. Expect themes of {topics}, played out "
+             "through {topic}. {lord} is {label} here.", level=term(level), lord=term(lord), owned=owned_txt,
+             n=_ord(c.house[lord]), topics=topics, topic=T(HOUSE_TOPICS[c.house[lord]]), label=term(st["label"]))
     return _f(text, _tone(score), c.place(lord))
 
 
@@ -332,45 +353,46 @@ def current_phase(c: Chart) -> dict:
         if md != ad:
             rel = (c.house[ad] - c.house[md]) % 12 + 1
             tone = CHALLENGING if rel in (6, 8, 12) else POSITIVE if rel in (1, 4, 5, 7, 9, 10, 11) else NEUTRAL
-            factors.append(_f(f"{ad} is {_ord(rel)} from {md}: "
-                              + ("friction between the two period lords." if tone == CHALLENGING
-                                 else "the two period lords cooperate." if tone == POSITIVE
-                                 else "a mixed link between the period lords."),
-                              tone, f"{c.place(md)}; {c.place(ad)}"))
+            msg = ("{ad} is {n} from {md}: friction between the two period lords." if tone == CHALLENGING
+                   else "{ad} is {n} from {md}: the two period lords cooperate." if tone == POSITIVE
+                   else "{ad} is {n} from {md}: a mixed link between the period lords.")
+            factors.append(_f(T(msg, ad=term(ad), md=term(md), n=_ord(rel)), tone, f"{c.place(md)}; {c.place(ad)}"))
     tr = {t["graha"]: t for t in c.k["transits"]["positions"]}
     ss = c.k["transits"]["sade_sati"]
     sh = tr["Saturn"]["house_from_moon"]
+    sbasis = T("transit Saturn {n} from natal Moon", n=_ord(sh))
     if ss["active"]:
-        factors.append(_f(f"Sade Sati is running ({ss['phase']}): a slow, testing period that rewards "
-                          "patience, structure and humility.", CHALLENGING,
-                          f"transit Saturn {_ord(sh)} from natal Moon"))
+        factors.append(_f(T("Sade Sati is running ({phase}): a slow, testing period that rewards patience, structure "
+                            "and humility.", phase=term(ss["phase"])), CHALLENGING, sbasis))
     elif sh in (4, 8):
-        factors.append(_f(f"Saturn transits the {_ord(sh)} from the Moon "
-                          f"({'Kantaka' if sh == 4 else 'Ashtama'} Shani): pressure on "
-                          f"{'home and peace of mind' if sh == 4 else 'health and stability'}.",
-                          CHALLENGING, f"transit Saturn {_ord(sh)} from natal Moon"))
+        factors.append(_f(T("Saturn transits the {n} from the Moon (Kantaka Shani): pressure on home and peace of mind.", n=_ord(sh))
+                          if sh == 4 else
+                          T("Saturn transits the {n} from the Moon (Ashtama Shani): pressure on health and stability.", n=_ord(sh)),
+                          CHALLENGING, sbasis))
     elif sh in (3, 6, 11):
-        factors.append(_f(f"Saturn transits the {_ord(sh)} from the Moon, a favourable upachaya: "
-                          "steady effort pays off.", POSITIVE, f"transit Saturn {_ord(sh)} from natal Moon"))
+        factors.append(_f(T("Saturn transits the {n} from the Moon, a favourable upachaya: steady effort pays off.",
+                            n=_ord(sh)), POSITIVE, sbasis))
     else:
-        factors.append(_f(f"Saturn transits the {_ord(sh)} from the Moon ({HOUSE_TOPICS[sh]}).",
-                          NEUTRAL, f"transit Saturn {_ord(sh)} from natal Moon"))
+        factors.append(_f(T("Saturn transits the {n} from the Moon ({topic}).", n=_ord(sh), topic=T(HOUSE_TOPICS[sh])),
+                          NEUTRAL, sbasis))
     jh = tr["Jupiter"]["house_from_moon"]
     jt = POSITIVE if jh in (2, 5, 7, 9, 11) else CHALLENGING if jh in (6, 8, 12) else NEUTRAL
-    factors.append(_f(f"Jupiter transits the {_ord(jh)} from the Moon, touching {HOUSE_TOPICS[jh]}"
-                      + (": a supportive transit." if jt == POSITIVE else
-                         ": Jupiter's support is reduced here." if jt == CHALLENGING else "."),
-                      jt, f"transit Jupiter {_ord(jh)} from natal Moon"))
+    jmsg = ("Jupiter transits the {n} from the Moon, touching {topic}: a supportive transit." if jt == POSITIVE else
+            "Jupiter transits the {n} from the Moon, touching {topic}: Jupiter's support is reduced here."
+            if jt == CHALLENGING else "Jupiter transits the {n} from the Moon, touching {topic}.")
+    factors.append(_f(T(jmsg, n=_ord(jh), topic=T(HOUSE_TOPICS[jh])), jt,
+                      T("transit Jupiter {n} from natal Moon", n=_ord(jh))))
     rh, kh = tr["Rahu"]["house_from_moon"], tr["Ketu"]["house_from_moon"]
     rt = POSITIVE if rh in (3, 6, 11) else CHALLENGING if rh in (1, 8, 12) else NEUTRAL
-    factors.append(_f(f"Rahu/Ketu transit the {_ord(rh)}/{_ord(kh)} axis from the Moon: "
-                      f"ambition around {HOUSE_TOPICS[rh].split(',')[0]}, letting go around "
-                      f"{HOUSE_TOPICS[kh].split(',')[0]}.", rt,
-                      f"transit Rahu {_ord(rh)}, Ketu {_ord(kh)} from natal Moon"))
+    factors.append(_f(T("Rahu/Ketu transit the {r}/{k} axis from the Moon: ambition around {rt}, letting go around {kt}.",
+                        r=_ord(rh), k=_ord(kh), rt=T(HOUSE_TOPICS[rh].split(',')[0]),
+                        kt=T(HOUSE_TOPICS[kh].split(',')[0])), rt,
+                      T("transit Rahu {r}, Ketu {k} from natal Moon", r=_ord(rh), k=_ord(kh))))
     md = cur.get("mahadasha", {}).get("lord", "?")
     ad = cur.get("antardasha", {}).get("lord", "?")
-    summary = f"Running {md} Mahadasha / {ad} Antardasha, with Saturn {_ord(sh)} and Jupiter {_ord(jh)} from the Moon."
-    return {"id": "current_phase", "title": "Current phase & timing", "summary": summary, "factors": factors}
+    summary = T("Running {md} Mahadasha / {ad} Antardasha, with Saturn {s} and Jupiter {j} from the Moon.",
+                md=term(md), ad=term(ad), s=_ord(sh), j=_ord(jh))
+    return {"id": "current_phase", "title": T("Current phase & timing"), "summary": summary, "factors": factors}
 
 
 def interpret(k: dict) -> dict:
@@ -386,10 +408,10 @@ def interpret(k: dict) -> dict:
         "engine": "parashari-rules",
         "version": RULES_VERSION,
         "strengths": [strength(c, g) for g in SEVEN + ["Rahu", "Ketu"]],
-        "yogas": yogas,
+        "yogas": [{**y, "key": y["name"], "name": term(y["name"])} for y in yogas],
         "manglik": mg,
         "sections": sections,
-        "disclaimer": ("Rule-based Parashari reading generated from the calculated chart. "
-                       "It is indicative, not deterministic, and does not replace a full consultation. "
-                       "Sunshine Kundli, created by Adwait Deshpande."),
+        "disclaimer": T("Rule-based Parashari reading generated from the calculated chart. "
+                        "It is indicative, not deterministic, and does not replace a full consultation. "
+                        "Sunshine Kundli, created by Adwait Deshpande."),
     }

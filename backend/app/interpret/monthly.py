@@ -24,6 +24,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from ..engine.constants import RASHI_LORDS
+from ..i18n import T, get_lang, join_and, month_name, month_short, term
 from .areas import AREAS, ASPECTS, TRANSIT_BAD, TRANSIT_BAD_ING, TRANSIT_GOOD, TRANSIT_GOOD_ING, UPAYA, natal_area, rate, rating_outlook
 from .rules import Chart, _ord, _short, find_yogas, strength
 from .tables import DEBILITATION, DUSTHANAS, EXALTATION, KENDRAS, OWN_SIGNS, TRIKONAS
@@ -83,9 +84,13 @@ MONTH_ADVICE = {
     "Difficult": "Keep a low profile, avoid big risks and lean on routine and remedies.",
 }
 
+TRANSIT_OVER = {"Jupiter": "blessing and expanding", "Saturn": "testing and restructuring",
+                "Rahu": "unsettling but energising"}
+
 
 def _eng(sign: str) -> str:
-    return sign.split("(")[-1].rstrip(")")
+    """Sign name for text in the active language."""
+    return term(sign.split("(")[-1].rstrip(")"))
 
 
 def _dt(iso: str) -> datetime:
@@ -98,7 +103,7 @@ def _clip(v, lo, hi):
 
 def _fmt_day(iso: str) -> str:
     d = _dt(iso)
-    return f"{d.day} {MONTHS[d.month - 1][:3]}"
+    return f"{d.day} {month_short(d.month)}"
 
 
 def _periods(dasha: dict, m_start: datetime, m_end: datetime) -> dict:
@@ -153,24 +158,26 @@ class Month:
         ved = self.vedha_by(p) if good else None
         s = self.sign0(p)
         sav = self.sav[s]
-        notes = [f"{_ord(h)} from Moon ({'favourable' if good else 'unfavourable'}"
-                 + (f", obstructed by {ved} through Vedha)" if ved else ")")]
+        if ved:
+            notes = [T("{n} from Moon (favourable, obstructed by {by} through Vedha)", n=_ord(h), by=term(ved))]
+        else:
+            notes = [T("{n} from Moon (favourable)" if good else "{n} from Moon (unfavourable)", n=_ord(h))]
         moon_term = (0.1 if ved else 0.6) if good else -0.4
         if p in self.bav:
             b = self.bav[p][s]
             bav_term = (b - 4) * 0.25
-            notes.append(f"{b}/8 own bindus")
+            notes.append(T("{b}/8 own bindus", b=b))
         else:
             bav_term = _clip((sav - 28) / 8, -0.5, 0.5)
         sav_term = _clip((sav - 28) / 10, -0.5, 0.5)
-        notes.append(f"{sav} SAV in {_eng(self.g[p]['sign_mid'])}")
+        notes.append(T("{sav} SAV in {sign}", sav=sav, sign=_eng(self.g[p]["sign_mid"])))
         dig = 0.0
         if EXALTATION.get(p) == s:
-            dig = 0.35; notes.append("exalted")
+            dig = 0.35; notes.append(term("exalted"))
         elif s in OWN_SIGNS.get(p, ()):
-            dig = 0.25; notes.append("own sign")
+            dig = 0.25; notes.append(term("own sign"))
         elif DEBILITATION.get(p) == s:
-            dig = -0.35; notes.append("debilitated")
+            dig = -0.35; notes.append(term("debilitated"))
         return _clip(moon_term + bav_term + sav_term + dig, -1.5, 1.5), "; ".join(notes)
 
     def influence(self, p: str, house: int) -> str | None:
@@ -185,6 +192,9 @@ class Month:
         return (ing["house_from_moon"] - 1 + self.c.moon_sign - self.c.lagna) % 12 + 1
 
 
+VIPARITA_MARK = "\u2063"  # invisible marker so the caller can recognise the Viparita case in any language
+
+
 def _functional(c: Chart, lord: str) -> tuple[float, str]:
     """Functional nature of a dasha lord for this Lagna (Laghu Parashari)."""
     if lord in ("Rahu", "Ketu"):
@@ -192,15 +202,16 @@ def _functional(c: Chart, lord: str) -> tuple[float, str]:
     owned = set(c.houses_owned(lord))
     lh = c.house[lord]
     if owned & {4, 7, 10} and owned & {5, 9}:
-        return 0.6, "yogakaraka for this Lagna"
+        return 0.6, T("yogakaraka for this Lagna")
     if 1 in owned:
-        return 0.3, "Lagna lord"
+        return 0.3, T("Lagna lord")
     if owned & {5, 9}:
-        return 0.4, "trikona lord, a functional benefic"
+        return 0.4, T("trikona lord, a functional benefic")
     if owned & DUSTHANAS and lh in DUSTHANAS:
-        return 0.5, f"Viparita: lord of the {_ord(min(owned & DUSTHANAS))} placed in the {_ord(lh)}, gains come out of adversity"
+        return 0.5, VIPARITA_MARK + T("Viparita: lord of the {n} placed in the {ln}, gains come out of adversity",
+                                      n=_ord(min(owned & DUSTHANAS)), ln=_ord(lh))
     if owned <= {3, 6, 8, 11, 12}:
-        return -0.3, "functional malefic for this Lagna"
+        return -0.3, T("functional malefic for this Lagna")
     return 0.0, ""
 
 
@@ -211,20 +222,20 @@ def _links(c: Chart, area: str, lord: str) -> list[str]:
     out = []
     owned = [h for h in c.houses_owned(lord) if h in houses]
     if owned:
-        out.append("rules your " + " and ".join(f"{_ord(h)} ({A['houses'][h]})" for h in owned))
+        out.append(T("rules your {list}", list=join_and(T("{n} ({topic})", n=_ord(h), topic=T(A["houses"][h])) for h in owned)))
     if c.house[lord] in houses:
-        out.append(f"sits in your {_ord(c.house[lord])}")
+        out.append(T("sits in your {n}", n=_ord(c.house[lord])))
     if lord in A["karakas"]:
-        out.append(f"signifies {A['karakas'][lord]}")
+        out.append(T("signifies {role}", role=T(A["karakas"][lord])))
     if lord not in ("Rahu", "Ketu") and c.house[lord] != A["primary"]:
         dist = (A["primary"] - c.house[lord]) % 12 + 1
         if dist == 7 or dist in NATAL_ASPECTS.get(lord, ()):
-            out.append(f"aspects your {_ord(A['primary'])}")
+            out.append(T("aspects your {n}", n=_ord(A["primary"])))
     if lord in ("Rahu", "Ketu") and not out:
         disp = RASHI_LORDS[c.sign[lord]]
         dh = [h for h in c.houses_owned(disp) if h in houses]
         if dh:
-            out.append(f"acts for its dispositor {disp}, lord of your " + " and ".join(_ord(h) for h in dh))
+            out.append(T("acts for its dispositor {disp}, lord of your {list}", disp=term(disp), list=join_and(_ord(h) for h in dh)))
     return out
 
 
@@ -255,7 +266,8 @@ def _area_month(c: Chart, M: Month, area: str, per: dict, natal_score: float) ->
         st = strength(c, lord)
         lh = c.house[lord]
         func, func_note = _functional(c, lord)
-        viparita = func_note.startswith("Viparita")
+        viparita = func_note.startswith(VIPARITA_MARK)
+        func_note = func_note.lstrip(VIPARITA_MARK)
         place = 0.5 if lh in KENDRAS | TRIKONAS | {11} else 0 if viparita else -0.5 if lh in DUSTHANAS else 0
         if (lh - ph) % 12 + 1 in (6, 8, 12) and not viparita:
             place -= 0.3
@@ -264,14 +276,17 @@ def _area_month(c: Chart, M: Month, area: str, per: dict, natal_score: float) ->
         rel = 1.0 if direct else 0.6
         val = sum(LEVEL_WEIGHT[l] for l in levels) * rel * _clip(st["score"] / 4 + place + func, -1.2, 1.2)
         verdict = DASHA_VERDICT[area][0 if val >= 0 else 1]
-        names = " and ".join(levels)
+        names = join_and(term(x) for x in levels)
         fn = f"; {func_note}" if func_note else ""
-        add(f"{names} lord {lord} {', '.join(links)}, and is {st['label']} in the birth chart (in your {_ord(lh)}{fn}). "
-            f"So {verdict}.", val, c.place(lord), f"the {lord} {names.lower()}", lord)
+        add(T("{levels} lord {lord} {links}, and is {label} in the birth chart (in your {n}{fn}). So {verdict}.",
+              levels=names, lord=term(lord), links=", ".join(links), label=term(st["label"]), n=_ord(lh), fn=fn,
+              verdict=T(verdict)),
+            val, c.place(lord), T("the {lord} {levels}", lord=term(lord), levels=names if get_lang() != "en" else names.lower()), lord)
     if not any_link:
-        add(f"None of the running period lords ({per['mahadasha']}/{per['antardasha']}/{per['pratyantardasha']}) is tied "
-            f"to your {_ord(ph)} house, so {A['title'].lower()} moves mainly with transits this month.",
-            0, "dasha lords vs. area houses", "no direct dasha link")
+        add(T("None of the running period lords ({md}/{ad}/{pd}) is tied to your {n} house, so {area} moves mainly "
+              "with transits this month.", md=term(per["mahadasha"] or "?"), ad=term(per["antardasha"] or "?"),
+              pd=term(per["pratyantardasha"] or "?"), n=_ord(ph), area=T(A["title"]).lower()),
+            0, T("dasha lords vs. area houses"), T("no direct dasha link"))
 
     # 2. Slow-graha gochar on the area's houses (from Lagna), graded
     for p in SLOW:
@@ -281,22 +296,27 @@ def _area_month(c: Chart, M: Month, area: str, per: dict, natal_score: float) ->
         h, kind = hit
         q, why = M.quality(p)
         val = q * SLOW_WEIGHT[p] * (1 if h == ph else 0.55) * (1 if kind == "transits" else 0.7)
-        mean = A["houses"][h]
-        verb = TRANSIT_GOOD[p] if q >= 0 else TRANSIT_BAD[p]
-        retro = (" Being retrograde, it brings back unfinished matters and moves slowly."
+        mean = T(A["houses"][h])
+        retro = (T(" Being retrograde, it brings back unfinished matters and moves slowly.")
                  if M.g[p]["retrograde_mid"] and p in ("Jupiter", "Saturn") else "")
         verb_ing = TRANSIT_GOOD_ING[p] if q >= 0 else TRANSIT_BAD_ING[p]
-        add(f"{p} {kind} your {_ord(h)} house from {_eng(M.g[p]['sign_mid'])}, {verb_ing} {mean}.{retro}",
-            val, f"{p}: {why}", f"{p} in your {_ord(h)}" if kind == "transits" else f"{p}'s aspect on your {_ord(h)}", p)
+        msg = ("{p} transits your {n} house from {sign}, {verb} {topic}." if kind == "transits" else
+               "{p} aspects your {n} house from {sign}, {verb} {topic}.")
+        add(T(msg, p=term(p), n=_ord(h), sign=_eng(M.g[p]["sign_mid"]), verb=T(verb_ing), topic=mean) + retro,
+            val, f"{term(p)}: {why}",
+            T("{p} in your {n}" if kind == "transits" else "{p}'s aspect on your {n}", p=term(p), n=_ord(h)), p)
 
     # 3. Double transit on the main house
     ji, si = M.influence("Jupiter", ph), M.influence("Saturn", ph)
     if ji and si:
         val = 0.8 if any_link else 0.4
-        add(f"Double transit: Jupiter and Saturn both influence your {_ord(ph)} house. Classically this is when "
-            f"matters of {A['houses'][ph]} materialise"
-            + (", and the running dasha supports it." if any_link else ", though without dasha support the effect is milder."),
-            val, f"Jupiter {ji}, Saturn {si} H{ph}", f"the Jupiter-Saturn double transit on your {_ord(ph)}")
+        add(T("Double transit: Jupiter and Saturn both influence your {n} house. Classically this is when matters of "
+              "{topic} materialise, and the running dasha supports it." if any_link else
+              "Double transit: Jupiter and Saturn both influence your {n} house. Classically this is when matters of "
+              "{topic} materialise, though without dasha support the effect is milder.",
+              n=_ord(ph), topic=T(A["houses"][ph])),
+            val, T("Jupiter {ji}, Saturn {si} H{h}", ji=term(ji), si=term(si), h=ph),
+            T("the Jupiter-Saturn double transit on your {n}", n=_ord(ph)))
 
     # 4. Slow grahas over the natal main-house lord
     lord = c.lord_of(ph)
@@ -304,11 +324,12 @@ def _area_month(c: Chart, M: Month, area: str, per: dict, natal_score: float) ->
         if M.sign0(p) == c.sign[lord]:
             q, why = M.quality(p)
             val = (0.6 if p == "Jupiter" else -0.5 if p == "Saturn" else -0.4) + q * 0.3
-            what = {"Jupiter": "blessing and expanding", "Saturn": "testing and restructuring",
-                    "Rahu": "unsettling but energising"}[p]
-            add(f"Transit {p} passes over your natal {_ord(ph)} lord {lord}, {what} matters of {A['houses'][ph]}.",
-                val, f"transit {p} in {_eng(M.g[p]['sign_mid'])}, natal {lord}'s sign; {why}",
-                f"{p} over your {_ord(ph)} lord", p)
+            what = TRANSIT_OVER[p]
+            add(T("Transit {p} passes over your natal {n} lord {lord}, {what} matters of {topic}.",
+                  p=term(p), n=_ord(ph), lord=term(lord), what=T(what), topic=T(A["houses"][ph])),
+                val, T("transit {p} in {sign}, natal {lord}'s sign; {why}", p=term(p), sign=_eng(M.g[p]["sign_mid"]),
+                       lord=term(lord), why=why),
+                T("{p} over your {n} lord", p=term(p), n=_ord(ph)), p)
 
     # 5. Fast grahas in or entering the main house (timing within the month)
     for p in FAST:
@@ -316,23 +337,25 @@ def _area_month(c: Chart, M: Month, area: str, per: dict, natal_score: float) ->
         if M.h_lagna(p) == ph or dated:
             q, why = M.quality(p)
             verb = TRANSIT_GOOD[p] if q >= 0 else TRANSIT_BAD[p]
-            when = f" from {dated[0]}" if dated else " this month"
-            add(f"{p} is in your {_ord(ph)} house{when}: it {verb} {A['houses'][ph]}.",
-                q * 0.35, f"{p}: {why}", f"{p} in your {_ord(ph)}{when}", p)
+            when = T(" from {date}", date=dated[0]) if dated else T(" this month")
+            add(T("{p} is in your {n} house{when}: it {verb} {topic}.", p=term(p), n=_ord(ph), when=when,
+                  verb=T(verb), topic=T(A["houses"][ph])),
+                q * 0.35, f"{term(p)}: {why}", T("{p} in your {n}{when}", p=term(p), n=_ord(ph), when=when), p)
 
     # 6. Health: Saturn from the Moon
     if area == "health":
         sh = M.h_moon("Saturn")
         if sh in (12, 1, 2):
             phase = {12: "rising", 1: "peak", 2: "setting"}[sh]
-            add(f"Sade Sati ({phase} phase): Saturn around the natal Moon drains energy and sleep; keep a disciplined routine.",
-                -0.6 if sh == 1 else -0.4, f"transit Saturn {_ord(sh)} from Moon", "Sade Sati", "Saturn")
+            add(T("Sade Sati ({phase} phase): Saturn around the natal Moon drains energy and sleep; keep a disciplined routine.",
+                  phase=term(phase)),
+                -0.6 if sh == 1 else -0.4, T("transit Saturn {n} from Moon", n=_ord(sh)), term("Sade Sati"), "Saturn")
         elif sh == 8:
-            add("Ashtama Shani (Saturn 8th from the Moon), the most health-sensitive Saturn transit: avoid overexertion "
-                "and get check-ups.", -0.7, "transit Saturn 8th from Moon", "Ashtama Shani", "Saturn")
+            add(T("Ashtama Shani (Saturn 8th from the Moon), the most health-sensitive Saturn transit: avoid overexertion "
+                  "and get check-ups."), -0.7, T("transit Saturn {n} from Moon", n=_ord(8)), term("Ashtama Shani"), "Saturn")
         elif sh == 4:
-            add("Kantaka Shani (Saturn 4th from the Moon): stress on peace of mind and the chest; rest matters.",
-                -0.4, "transit Saturn 4th from Moon", "Kantaka Shani", "Saturn")
+            add(T("Kantaka Shani (Saturn 4th from the Moon): stress on peace of mind and the chest; rest matters."),
+                -0.4, T("transit Saturn {n} from Moon", n=_ord(4)), term("Kantaka Shani"), "Saturn")
 
     promise = _clip(natal_score / 4, -0.6, 0.6)
     total = sum(f["value"] for f in factors) + promise
@@ -342,15 +365,15 @@ def _area_month(c: Chart, M: Month, area: str, per: dict, natal_score: float) ->
     neg = [f["short"] for f in ranked if f["value"] < -0.15][:2]
     reason = ""
     if pos:
-        reason += " Helped by " + " and ".join(pos) + "."
+        reason += T(" Helped by {list}.", list=join_and(pos))
     if neg:
-        reason += " Held back by " + " and ".join(neg) + "."
-    reason += (" The birth chart strongly supports this area." if promise >= 0.4 else
-               " The birth chart makes this area work harder for results." if promise <= -0.4 else "")
+        reason += T(" Held back by {list}.", list=join_and(neg))
+    reason += (T(" The birth chart strongly supports this area.") if promise >= 0.4 else
+               T(" The birth chart makes this area work harder for results.") if promise <= -0.4 else "")
     for f in factors:
         f.pop("short")
-    return {"title": A["title"], "rating": rating, "outlook": rating_outlook(rating), "score": round(total, 2),
-            "summary": MONTH_LEAD[area][rating] + "." + reason, "factors": factors, "_contrib": contrib}
+    return {"title": T(A["title"]), "rating": rating, "outlook": rating_outlook(rating), "score": round(total, 2),
+            "summary": T(MONTH_LEAD[area][rating]) + T(".") + reason, "factors": factors, "_contrib": contrib}
 
 
 def monthly_predictions(k: dict, months: list[dict]) -> dict:
@@ -379,37 +402,41 @@ def monthly_predictions(k: dict, months: list[dict]) -> dict:
         dates = []
         for p, t in M.g.items():
             for i in t["ingresses"]:
-                dates.append({"at": i["at"], "text": f"{p} enters {_eng(i['sign'])}: your {_ord(M.lagna_house_of_ingress(i))} "
-                                                      f"house from Lagna, {_ord(i['house_from_moon'])} from the Moon"})
+                dates.append({"at": i["at"], "text": T("{p} enters {sign}: your {l} house from Lagna, {m} from the Moon",
+                                                       p=term(p), sign=_eng(i["sign"]), l=_ord(M.lagna_house_of_ingress(i)),
+                                                       m=_ord(i["house_from_moon"]))})
             for s_ in t.get("stations", []):
-                dates.append({"at": s_["at"], "text": f"{p} turns {s_['turns']} in {_eng(t['sign_mid'])}"})
+                dates.append({"at": s_["at"], "text": T("{p} turns retrograde in {sign}" if s_["turns"] == "retrograde"
+                                                        else "{p} turns direct in {sign}", p=term(p), sign=_eng(t["sign_mid"]))})
         for pd in per["pratyantardashas"]:
             if m_start <= _dt(pd["start"]) < m_end:
-                dates.append({"at": pd["start"], "text": f"{pd['lord']} pratyantardasha begins ({pd['md']}/{pd['ad']}/{pd['lord']})"})
+                dates.append({"at": pd["start"], "text": T("{lord} pratyantardasha begins ({md}/{ad}/{lord})",
+                                                           lord=term(pd["lord"]), md=term(pd["md"]), ad=term(pd["ad"]))})
         dates.sort(key=lambda d: d["at"])
 
         remedies = []
         harm = min(contrib.items(), key=lambda kv: kv[1]) if contrib else (None, 0)
         if harm[0] and harm[1] < -0.3:
-            remedies.append({"graha": harm[0], "text": UPAYA[harm[0]],
-                             "why": f"{harm[0]} is the main source of pressure this month"})
+            remedies.append({"graha": harm[0], "text": T(UPAYA[harm[0]]),
+                             "why": T("{g} is the main source of pressure this month", g=term(harm[0]))})
         ad = per["antardasha"]
         if ad and strength(c, ad)["score"] <= -1 and ad != harm[0]:
-            remedies.append({"graha": ad, "text": UPAYA[ad],
-                             "why": f"strengthens the running bhukti lord {ad}, which is weak in the birth chart"})
+            remedies.append({"graha": ad, "text": T(UPAYA[ad]),
+                             "why": T("strengthens the running bhukti lord {g}, which is weak in the birth chart", g=term(ad))})
 
-        period = "–".join(filter(None, [per["mahadasha"], per["antardasha"], per["pratyantardasha"]]))
-        summary = (f"{MONTHS[m - 1]} runs under the {period} periods. "
-                   f"Strongest area: {best['title'].lower()} ({best['rating'].lower()}); "
-                   f"needs most care: {worst['title'].lower()} ({worst['rating'].lower()}). {MONTH_ADVICE[rating]}")
+        period = "–".join(term(x) for x in filter(None, [per["mahadasha"], per["antardasha"], per["pratyantardasha"]]))
+        summary = T("{month} runs under the {period} periods. Strongest area: {best} ({brating}); needs most care: "
+                    "{worst} ({wrating}). ", month=month_name(m), period=period, best=best["title"].lower(),
+                    brating=term(best["rating"]).lower(), worst=worst["title"].lower(),
+                    wrating=term(worst["rating"]).lower()) + T(MONTH_ADVICE[rating])
         out.append({
-            "month": snap["month"], "label": f"{MONTHS[m - 1]} {y}", "rating": rating,
+            "month": snap["month"], "label": f"{month_name(m)} {y}", "rating": rating,
             "tone": {"Excellent": "favourable", "Good": "favourable", "Mixed": "mixed"}.get(rating, "demanding"),
             "score": round(mean, 2), "summary": summary, "dasha": per,
             "areas": areas, "key_dates": dates, "remedies": remedies,
         })
     return {
-        "method": ("Each area combines: the dasha-bhukti lords' links to its houses and karakas; Jupiter, Saturn, Rahu and "
+        "method": T("Each area combines: the dasha-bhukti lords' links to its houses and karakas; Jupiter, Saturn, Rahu and "
                    "Ketu transiting or aspecting those houses from Lagna, graded by favourable houses from the Moon with "
                    "Vedha, the graha's own Ashtakavarga bindus and the sign's Sarvashtakavarga; Jupiter-Saturn double "
                    "transit; transits over the area's lord; fast grahas for timing; and the birth chart's promise. "

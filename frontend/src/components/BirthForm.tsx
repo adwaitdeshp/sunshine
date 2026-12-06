@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { searchPlaces } from "@/lib/api";
 import type { BirthInput, PlaceResult } from "@/lib/types";
 import type { ChartStyle } from "./charts/KundliChart";
+import { useI18n } from "@/lib/i18n";
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
   "September", "October", "November", "December"];
@@ -50,6 +51,8 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
   const [sunrise, setSunrise] = useState<"drik" | "hindu">("drik");
   const [touched, setTouched] = useState(false);
   const listId = useId();
+  const { t, term } = useI18n();
+  const monthName = (i: number) => term(MONTH_NAMES[i]);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -79,9 +82,9 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
   };
 
   const maxDay = year && month ? daysIn(+year, +month) : 31;
-  const dateErr = !day || !month || !year ? "Choose day, month and year" : +day > maxDay ? `${MONTH_NAMES[+month - 1]} ${year} has ${maxDay} days` : null;
-  const timeErr = hour === "" || minute === "" ? "Choose hour and minute" : null;
-  const placeErr = place ? null : "Pick a city from the list";
+  const dateErr = !day || !month || !year ? t("errDate") : +day > maxDay ? t("errDays", { month: monthName(+month - 1), year, n: maxDay }) : null;
+  const timeErr = hour === "" || minute === "" ? t("errTime") : null;
+  const placeErr = place ? null : t("errPlace");
   const canSubmit = !dateErr && !timeErr && !placeErr && !loading;
 
   const submit = (e: React.FormEvent) => {
@@ -104,25 +107,25 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
   return (
     <form onSubmit={submit} className="grid gap-4 rounded-2xl border border-amber-200 bg-white/80 p-5 shadow-sm md:grid-cols-12 [&>*]:min-w-0" noValidate>
       <fieldset className="md:col-span-5 lg:col-span-4">
-        <legend className="mb-1 block text-sm font-medium text-stone-700">Birth date</legend>
+        <legend className="mb-1 block text-sm font-medium text-stone-700">{t("birthDate")}</legend>
         <div className="flex gap-1.5">
-          <Select label="Day" value={day} onChange={setDay} className="w-[4.5rem] shrink-0"
+          <Select label={t("day")} value={day} onChange={setDay} className="w-[4.5rem] shrink-0"
             options={range(1, maxDay).map((d) => ({ value: String(d), label: pad(d) }))} />
-          <Select label="Month" value={month} onChange={setMonth} className="min-w-0 flex-1"
-            options={MONTH_NAMES.map((n, i) => ({ value: String(i + 1), label: n }))} />
-          <Select label="Year" value={year} onChange={setYear} className="w-[5.5rem] shrink-0"
+          <Select label={t("month")} value={month} onChange={setMonth} className="min-w-0 flex-1"
+            options={MONTH_NAMES.map((_, i) => ({ value: String(i + 1), label: monthName(i) }))} />
+          <Select label={t("year")} value={year} onChange={setYear} className="w-[5.5rem] shrink-0"
             options={YEARS.map((y) => ({ value: String(y), label: String(y) }))} />
         </div>
         {err(dateErr)}
       </fieldset>
       <fieldset className="md:col-span-7 lg:col-span-4">
-        <legend className="mb-1 block text-sm font-medium text-stone-700">Birth time</legend>
+        <legend className="mb-1 block text-sm font-medium text-stone-700">{t("birthTime")}</legend>
         <div className="flex gap-1.5">
-          <Select label="Hour" value={hour} onChange={setHour} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
+          <Select label={t("hour")} value={hour} onChange={setHour} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
             options={(clock === "12h" ? range(1, 12) : range(0, 23)).map((h) => ({ value: String(h), label: pad(h) }))} />
-          <Select label="Min" value={minute} onChange={setMinute} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
+          <Select label={t("min")} value={minute} onChange={setMinute} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
             options={range(0, 59).map((m) => ({ value: String(m), label: pad(m) }))} />
-          <Select label="Sec" value={second} onChange={setSecond} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
+          <Select label={t("sec")} value={second} onChange={setSecond} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
             options={range(0, 59).map((m) => ({ value: String(m), label: pad(m) }))} />
           {clock === "12h" && (
             <Select label="AM/PM" value={ampm} onChange={(v) => setAmpm(v as "AM" | "PM")} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
@@ -147,8 +150,8 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
         {err(timeErr)}
       </fieldset>
       <div className="relative md:col-span-12 lg:col-span-4">
-        <label className="mb-1 block text-sm font-medium text-stone-700" htmlFor="pob">Birth place</label>
-        <input id="pob" className={field} placeholder="Start typing a city, e.g. Aurangabad or Aurangabad, Bihar" value={query} role="combobox"
+        <label className="mb-1 block text-sm font-medium text-stone-700" htmlFor="pob">{t("birthPlace")}</label>
+        <input id="pob" className={field} placeholder={t("placePlaceholder")} value={query} role="combobox"
           aria-expanded={open} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
           onChange={(e) => { setQuery(e.target.value); setPlace(null); if (e.target.value.trim().length < 2) { setResults([]); setOpen(false); } }}
           onFocus={() => results.length && !place && setOpen(true)}
@@ -179,7 +182,7 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
                   </span>
                 </div>
                 <div className="text-xs text-stone-400">
-                  {r.population > 0 ? `pop. ${r.population.toLocaleString("en-IN")} · ` : ""}{r.timezone}
+                  {r.population > 0 ? `${t("pop")} ${r.population.toLocaleString("en-IN")} · ` : ""}{r.timezone}
                 </div>
               </li>
             ))}
@@ -194,36 +197,36 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
 
       <div className="flex flex-wrap items-end gap-4 md:col-span-12">
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-stone-700">Chart style</legend>
+          <legend className="mb-1 text-sm font-medium text-stone-700">{t("chartStyle")}</legend>
           <div className="inline-flex overflow-hidden rounded-lg border border-amber-300">
             {(["north", "south"] as const).map((s) => (
               <button type="button" key={s} onClick={() => onChartStyle(s)} aria-pressed={chartStyle === s}
                 className={`px-3 py-1.5 text-sm ${chartStyle === s ? "bg-amber-500 text-white" : "bg-white text-stone-700 hover:bg-amber-50"}`}>
-                {s === "north" ? "North Indian" : "South Indian"}
+                {t(s)}
               </button>
             ))}
           </div>
         </fieldset>
         <details className="text-sm text-stone-600">
-          <summary className="cursor-pointer select-none">Advanced</summary>
+          <summary className="cursor-pointer select-none">{t("advanced")}</summary>
           <div className="mt-2 flex flex-wrap gap-4">
-            <label className="flex items-center gap-2">Rahu/Ketu
+            <label className="flex items-center gap-2">{t("rahuKetu")}
               <select className="rounded border border-amber-200 bg-white px-2 py-1" value={node} onChange={(e) => setNode(e.target.value as typeof node)}>
-                <option value="true">True node</option>
-                <option value="mean">Mean node</option>
+                <option value="true">{t("trueNode")}</option>
+                <option value="mean">{t("meanNode")}</option>
               </select>
             </label>
-            <label className="flex items-center gap-2">Sunrise
+            <label className="flex items-center gap-2">{t("sunrise")}
               <select className="rounded border border-amber-200 bg-white px-2 py-1" value={sunrise} onChange={(e) => setSunrise(e.target.value as typeof sunrise)}>
-                <option value="drik">Upper limb + refraction (Drik)</option>
-                <option value="hindu">Disc centre, no refraction</option>
+                <option value="drik">{t("sunriseDrik")}</option>
+                <option value="hindu">{t("sunriseHindu")}</option>
               </select>
             </label>
           </div>
         </details>
         <button type="submit" disabled={loading}
           className="ml-auto rounded-lg bg-amber-600 px-5 py-2 font-semibold text-white shadow hover:bg-amber-700 disabled:opacity-60">
-          {loading ? "Calculating…" : "Generate Kundli"}
+          {loading ? t("calculating") : t("generate")}
         </button>
       </div>
     </form>

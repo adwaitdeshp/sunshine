@@ -9,6 +9,7 @@ rules, Ashtakavarga), Phaladeepika (bhava results), common Parashari practice
 from __future__ import annotations
 
 from ..engine.constants import RASHI_LORDS
+from ..i18n import T, join_and, term
 from .tables import DUSTHANAS, KENDRAS, NATURAL_BENEFICS, TRIKONAS
 
 AREAS = {
@@ -156,9 +157,13 @@ def sav_quality(n: int) -> str:
     return "strong" if n >= 30 else "above average" if n >= 28 else "average" if n >= 25 else "weak"
 
 
+_D9_SHOWN = ("exalted", "own sign", "debilitated", "moolatrikona")
+
+
 def natal_area(c, area: str, strength, yogas: list[dict], ordinal, short) -> dict:
     """Natal promise for one life area. `strength`, `ordinal`, `short` are
-    helpers from rules.py (passed in to avoid an import cycle)."""
+    helpers from rules.py (passed in to avoid an import cycle). All text goes
+    through T()/term() so it comes out in the active language."""
     A = AREAS[area]
     ph = A["primary"]
     meaning = A["houses"]
@@ -173,44 +178,49 @@ def natal_area(c, area: str, strength, yogas: list[dict], ordinal, short) -> dic
     def tone_of(v):
         return "positive" if v > 0.4 else "challenging" if v < -0.4 else "neutral"
 
+    def m(h):
+        return T(meaning[h]) if h in meaning else T("its affairs")
+
     # 1. Primary bhava lord: placement from Lagna and from its own house
     lord = c.lord_of(ph)
     st = strength(c, lord)
     lh = c.house[lord]
     from_own = (lh - ph) % 12 + 1
     v = st["score"] / 2
-    place_note = ""
+    notes = []
     if lh in KENDRAS | TRIKONAS or lh == 11:
         v += 0.75
-        place_note = "a strong placement"
+        notes.append(T("a strong placement"))
     elif lh in DUSTHANAS:
         v -= 0.75
-        place_note = "a dusthana, which strains this area"
+        notes.append(T("a dusthana, which strains this area"))
     if from_own in (6, 8, 12) and lh not in DUSTHANAS:
         v -= 0.5
-        place_note += ("; " if place_note else "") + f"it is {ordinal(from_own)} from its own house, which drains it"
-    house_name = meaning.get(ph, "")
-    add(f"Your {ordinal(ph)} house of {house_name} is in {short(c.sign_of_house(ph))}. Its lord {lord} sits in your "
-        f"{ordinal(lh)} house ({meaning.get(lh, 'its affairs')}), {place_note or 'a neutral placement'}, "
-        f"and is {st['label']} ({st['dignity']}"
-        + (f", {st['d9_dignity']} in Navamsa" if st["d9_dignity"] in ("exalted", "own sign", "debilitated", "moolatrikona") else "")
-        + "). " + _lord_reading(area, lord, lh, st["label"]),
+        notes.append(T("it is {n} from its own house, which drains it", n=ordinal(from_own)))
+    dig = term(st["dignity"])
+    if st["d9_dignity"] in _D9_SHOWN:
+        dig = T("{d}, {d9} in Navamsa", d=dig, d9=term(st["d9_dignity"]))
+    add(T("Your {n} house of {topic} is in {sign}. Its lord {lord} sits in your {ln} house ({lmean}), {note}, "
+          "and is {label} ({dig}).", n=ordinal(ph), topic=m(ph), sign=short(c.sign_of_house(ph)), lord=term(lord),
+          ln=ordinal(lh), lmean=m(lh), note="; ".join(notes) or T("a neutral placement"), label=term(st["label"]),
+          dig=dig) + " " + _lord_reading(area, lh),
         tone_of(v), c.place(lord), v)
 
     # 2. Ashtakavarga of the primary house
     n = sav[ph - 1]
     v = 0.75 if n >= 30 else 0.4 if n >= 28 else -0.75 if n < 25 else 0
-    add(f"The {ordinal(ph)} house holds {n} Sarvashtakavarga points ({sav_quality(n)}; 28 is the benchmark), "
-        + ("so transits through it tend to deliver for this area." if n >= 28 else
-           "so results here need more effort and good dashas." if n < 25 else
-           "so results depend mostly on dasha and transit timing."),
-        tone_of(v), f"SAV of H{ph} = {n}", v)
+    tail = ("so transits through it tend to deliver for this area." if n >= 28 else
+            "so results here need more effort and good dashas." if n < 25 else
+            "so results depend mostly on dasha and transit timing.")
+    add(T("The {h} house holds {n} Sarvashtakavarga points ({q}; 28 is the benchmark), ", h=ordinal(ph), n=n,
+          q=term(sav_quality(n))) + T(tail),
+        tone_of(v), T("SAV of H{h} = {n}", h=ph, n=n), v)
 
     # 3. Occupants of the primary house
     for g in c.occupants(ph):
         gs = strength(c, g)
         v = (0.6 if g in NATURAL_BENEFICS else -0.4) + gs["score"] / 6
-        add(OCCUPANT[area][g] + f" (here {gs['label']}).", tone_of(v), c.place(g), v)
+        add(T(OCCUPANT[area][g]) + T(" (here {label}).", label=term(gs["label"])), tone_of(v), c.place(g), v)
 
     # 4. Aspects on the primary house
     asp = [g for g in c.aspects_on(ph) if c.house[g] != ph]
@@ -220,17 +230,18 @@ def natal_area(c, area: str, strength, yogas: list[dict], ordinal, short) -> dic
         v = 0.4 * len(ben) - 0.3 * len(mal)
         bits = []
         if ben:
-            bits.append(f"{', '.join(ben)} protect{'s' if len(ben) == 1 else ''} it")
+            bits.append(T("{who} protects it" if len(ben) == 1 else "{who} protect it", who=join_and(term(g) for g in ben)))
         if mal:
-            bits.append(f"{', '.join(mal)} add{'s' if len(mal) == 1 else ''} pressure")
-        add(f"Aspects on the {ordinal(ph)} house: {'; '.join(bits)}.", tone_of(v),
-            "graha drishti: " + ", ".join(f"{g} from H{c.house[g]}" for g in asp), v)
+            bits.append(T("{who} adds pressure" if len(mal) == 1 else "{who} add pressure", who=join_and(term(g) for g in mal)))
+        add(T("Aspects on the {n} house: {what}.", n=ordinal(ph), what="; ".join(bits)), tone_of(v),
+            T("graha drishti: {list}", list=", ".join(T("{g} from H{h}", g=term(g), h=c.house[g]) for g in asp)), v)
 
     # 5. Karakas
     for k, role in A["karakas"].items():
         ks = strength(c, k)
         v = ks["score"] / 3
-        add(f"{k}, significator of {role}, is {ks['label']} ({', '.join(ks['notes'][:3])}).",
+        add(T("{k}, significator of {role}, is {label} ({notes}).", k=term(k), role=T(role), label=term(ks["label"]),
+              notes=", ".join(term(x) for x in ks["notes"][:3])),
             tone_of(v), c.place(k), v)
 
     # 6. Supporting houses (one line)
@@ -240,10 +251,11 @@ def natal_area(c, area: str, strength, yogas: list[dict], ordinal, short) -> dic
         good = c.house[sl] in KENDRAS | TRIKONAS | {11} and strength(c, sl)["score"] > -1
         sup.append((h, sl, good))
     v = 0.25 * sum(1 if g else -1 for *_, g in sup)
-    add("Supporting houses: " + "; ".join(
-        f"{ordinal(h)} ({meaning.get(h, '')}) ruled by {sl} in the {ordinal(c.house[sl])}"
-        + (" — well placed" if good else " — needs support") for h, sl, good in sup) + ".",
-        tone_of(v), ", ".join(f"H{h} lord {sl}" for h, sl, _ in sup), v)
+    add(T("Supporting houses: {list}.", list="; ".join(
+        T("{n} ({topic}) ruled by {lord} in the {ln} — well placed" if good else
+          "{n} ({topic}) ruled by {lord} in the {ln} — needs support",
+          n=ordinal(h), topic=m(h), lord=term(sl), ln=ordinal(c.house[sl])) for h, sl, good in sup)),
+        tone_of(v), ", ".join(T("H{h} lord {lord}", h=h, lord=term(sl)) for h, sl, _ in sup), v)
 
     # 7. Area-specific extras
     if area == "relationships":
@@ -253,27 +265,30 @@ def natal_area(c, area: str, strength, yogas: list[dict], ordinal, short) -> dic
         vd = dignity("Venus", c.d9_sign["Venus"])
         v = (0.5 if d in ("exalted", "own sign", "moolatrikona", "friend's sign") else -0.5 if d in ("debilitated", "enemy's sign") else 0) \
             + (0.4 if vd in ("exalted", "own sign", "moolatrikona") else -0.4 if vd == "debilitated" else 0)
-        add(f"In the Navamsa (the marriage chart), the 7th lord {d9_7} is in {short(c.d9_sign[d9_7])} ({d}) and Venus is in "
-            f"{short(c.d9_sign['Venus'])} ({vd}).", tone_of(v), f"D9 Lagna {short(c.d9_lagna)}", v)
+        add(T("In the Navamsa (the marriage chart), the 7th lord {lord} is in {sign} ({d}) and Venus is in {vsign} ({vd}).",
+              lord=term(d9_7), sign=short(c.d9_sign[d9_7]), d=term(d), vsign=short(c.d9_sign["Venus"]), vd=term(vd)),
+            tone_of(v), T("D9 Lagna {sign}", sign=short(c.d9_lagna)), v)
         mars_h, mars_m = c.house["Mars"], c.house_from_moon("Mars")
         if mars_h in (1, 2, 4, 7, 8, 12) or mars_m in (1, 2, 4, 7, 8, 12):
             md = dignity("Mars", c.sign["Mars"])
             mitig = md in ("own sign", "exalted", "moolatrikona")
-            add("Kuja (Mangal) dosha is present"
-                + (" but is cancelled by Mars's own dignity." if mitig else "; match it with a similar chart and avoid hasty decisions in marriage."),
+            add(T("Kuja (Mangal) dosha is present but is cancelled by Mars's own dignity.") if mitig else
+                T("Kuja (Mangal) dosha is present; match it with a similar chart and avoid hasty decisions in marriage."),
                 "neutral" if mitig else "challenging",
-                f"Mars {ordinal(mars_h)} from Lagna, {ordinal(mars_m)} from Moon", 0 if mitig else -0.5)
+                T("Mars {l} from Lagna, {m} from Moon", l=ordinal(mars_h), m=ordinal(mars_m)), 0 if mitig else -0.5)
     if area == "health":
         mal_dus = [g for g in ("Saturn", "Mars", "Rahu", "Ketu", "Sun") if c.house[g] in (6, 8, 12)]
         if mal_dus:
             v = 0.3 if any(c.house[g] == 6 for g in mal_dus) else -0.3
-            add(f"{', '.join(mal_dus)} in dusthana ({', '.join(ordinal(c.house[g]) for g in mal_dus)}): "
-                "malefics in the 6th fight disease, while in the 8th or 12th they show weak spots that need early care.",
+            add(T("{who} in dusthana ({where}): malefics in the 6th fight disease, while in the 8th or 12th they "
+                  "show weak spots that need early care.", who=join_and(term(g) for g in mal_dus),
+                  where=", ".join(ordinal(c.house[g]) for g in mal_dus)),
                 tone_of(v), ", ".join(c.place(g) for g in mal_dus), v)
         paksha = c.k["panchang"]["tithi"]["paksha"]
-        add("Born in Shukla paksha with a waxing Moon, which supports resilience." if paksha == "Shukla"
-            else "Born in Krishna paksha (waning Moon): rest and routine restore you better than willpower.",
-            "positive" if paksha == "Shukla" else "neutral", f"Tithi {c.k['panchang']['tithi']['name']}",
+        add(T("Born in Shukla paksha with a waxing Moon, which supports resilience.") if paksha == "Shukla"
+            else T("Born in Krishna paksha (waning Moon): rest and routine restore you better than willpower."),
+            "positive" if paksha == "Shukla" else "neutral",
+            T("Tithi {name}", name=term(c.k["panchang"]["tithi"]["name"])),
             0.3 if paksha == "Shukla" else 0)
 
     # 8. Relevant yogas
@@ -284,11 +299,11 @@ def natal_area(c, area: str, strength, yogas: list[dict], ordinal, short) -> dic
     for y in yogas:
         if any(k in y["name"] for k in keys):
             v = 0.5 if y["tone"] == "positive" else -0.4 if y["tone"] == "challenging" else 0
-            add(f"{y['name']}: {y['text']}", y["tone"], y["basis"], v)
+            add(f"{term(y['name'])}: {y['text']}", y["tone"], y["basis"], v)
 
     rating = rate(score / 2)
     summary = _promise_summary(area, rating, lord, lh, n, ordinal)
-    return {"id": area, "title": A["title"], "summary": summary, "outlook": rating_outlook(rating),
+    return {"id": area, "title": T(A["title"]), "summary": summary, "outlook": rating_outlook(rating),
             "rating": rating, "score": round(score, 2), "factors": factors}
 
 
@@ -303,31 +318,39 @@ def rating_outlook(r: str) -> str:
     return {"Excellent": "supportive", "Good": "supportive", "Mixed": "mixed"}.get(r, "challenging")
 
 
-def _lord_reading(area: str, lord: str, lh: int, label: str) -> str:
+LORD_LINE = {
+    "career": "Work tends to express itself through {topic}.",
+    "finance": "Money flows through {topic}.",
+    "relationships": "Partnership life is coloured by {topic}.",
+    "health": "Your constitution is tied to {topic}.",
+}
+
+PROMISE_LEAD = {
+    "career": {"Excellent": "A strong career promise", "Good": "A sound career promise",
+               "Mixed": "A career that rises with the right periods", "Testing": "Career needs persistence",
+               "Difficult": "Career is the chart's growth edge"},
+    "finance": {"Excellent": "Strong wealth yoga", "Good": "Steady wealth promise",
+                "Mixed": "Finances rise and fall with the dashas", "Testing": "Wealth comes through discipline",
+                "Difficult": "Money needs careful, conservative handling"},
+    "relationships": {"Excellent": "Well-supported marriage and partnerships", "Good": "Good relationship promise",
+                      "Mixed": "Relationships need conscious effort", "Testing": "Partnerships bring lessons",
+                      "Difficult": "Relationships are a karmic area that needs patience"},
+    "health": {"Excellent": "Robust constitution", "Good": "Good vitality", "Mixed": "Average constitution",
+               "Testing": "Health needs routine and prevention", "Difficult": "Health needs regular attention"},
+}
+
+
+def _lord_reading(area: str, lh: int) -> str:
     from .tables import HOUSE_TOPICS
-    m = HOUSE_TOPICS[lh]
-    lines = {
-        "career": f"Work tends to express itself through {m}",
-        "finance": f"Money flows through {m}",
-        "relationships": f"Partnership life is coloured by {m}",
-        "health": f"Your constitution is tied to {m}",
-    }
-    return lines[area] + "."
+    return T(LORD_LINE[area], topic=T(HOUSE_TOPICS[lh]))
 
 
 def _promise_summary(area, rating, lord, lh, sav, ordinal) -> str:
-    lead = {
-        "career": {"Excellent": "A strong career promise", "Good": "A sound career promise",
-                   "Mixed": "A career that rises with the right periods", "Testing": "Career needs persistence",
-                   "Difficult": "Career is the chart's growth edge"},
-        "finance": {"Excellent": "Strong wealth yoga", "Good": "Steady wealth promise",
-                    "Mixed": "Finances rise and fall with the dashas", "Testing": "Wealth comes through discipline",
-                    "Difficult": "Money needs careful, conservative handling"},
-        "relationships": {"Excellent": "Well-supported marriage and partnerships", "Good": "Good relationship promise",
-                          "Mixed": "Relationships need conscious effort", "Testing": "Partnerships bring lessons",
-                          "Difficult": "Relationships are a karmic area that needs patience"},
-        "health": {"Excellent": "Robust constitution", "Good": "Good vitality", "Mixed": "Average constitution",
-                   "Testing": "Health needs routine and prevention", "Difficult": "Health needs regular attention"},
-    }[area][rating]
-    who = "Lagna lord" if AREAS[area]["primary"] == 1 else f"{ordinal(AREAS[area]['primary'])} lord"
-    return f"{lead}: the {who} {lord} sits in the {ordinal(lh)}, with {sav} SAV points on the house."
+    lead = PROMISE_LEAD[area][rating]
+    if AREAS[area]["primary"] == 1:
+        tail = T(": the Lagna lord {lord} sits in the {ln}, with {sav} SAV points on the house.",
+                 lord=term(lord), ln=ordinal(lh), sav=sav)
+    else:
+        tail = T(": the {n} lord {lord} sits in the {ln}, with {sav} SAV points on the house.",
+                 n=ordinal(AREAS[area]["primary"]), lord=term(lord), ln=ordinal(lh), sav=sav)
+    return T(lead) + tail
