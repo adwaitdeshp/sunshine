@@ -102,15 +102,15 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
   const err = (m: string | null) => touched && m ? <p className="mt-1 text-xs text-red-700">{m}</p> : null;
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-2xl border border-amber-200 bg-white/80 p-5 shadow-sm md:grid-cols-12" noValidate>
+    <form onSubmit={submit} className="grid gap-4 rounded-2xl border border-amber-200 bg-white/80 p-5 shadow-sm md:grid-cols-12 [&>*]:min-w-0" noValidate>
       <fieldset className="md:col-span-5 lg:col-span-4">
         <legend className="mb-1 block text-sm font-medium text-stone-700">Birth date</legend>
         <div className="flex gap-1.5">
-          <Select label="Day" value={day} onChange={setDay} className="w-[4.5rem]"
+          <Select label="Day" value={day} onChange={setDay} className="w-[4.5rem] shrink-0"
             options={range(1, maxDay).map((d) => ({ value: String(d), label: pad(d) }))} />
           <Select label="Month" value={month} onChange={setMonth} className="min-w-0 flex-1"
             options={MONTH_NAMES.map((n, i) => ({ value: String(i + 1), label: n }))} />
-          <Select label="Year" value={year} onChange={setYear} className="w-[5.5rem]"
+          <Select label="Year" value={year} onChange={setYear} className="w-[5.5rem] shrink-0"
             options={YEARS.map((y) => ({ value: String(y), label: String(y) }))} />
         </div>
         {err(dateErr)}
@@ -118,14 +118,14 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
       <fieldset className="md:col-span-7 lg:col-span-4">
         <legend className="mb-1 block text-sm font-medium text-stone-700">Birth time</legend>
         <div className="flex gap-1.5">
-          <Select label="Hour" value={hour} onChange={setHour} className="w-[4.5rem]"
+          <Select label="Hour" value={hour} onChange={setHour} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
             options={(clock === "12h" ? range(1, 12) : range(0, 23)).map((h) => ({ value: String(h), label: pad(h) }))} />
-          <Select label="Min" value={minute} onChange={setMinute} className="w-[4.5rem]"
+          <Select label="Min" value={minute} onChange={setMinute} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
             options={range(0, 59).map((m) => ({ value: String(m), label: pad(m) }))} />
-          <Select label="Sec" value={second} onChange={setSecond} className="w-[4.5rem]"
+          <Select label="Sec" value={second} onChange={setSecond} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
             options={range(0, 59).map((m) => ({ value: String(m), label: pad(m) }))} />
           {clock === "12h" && (
-            <Select label="AM/PM" value={ampm} onChange={(v) => setAmpm(v as "AM" | "PM")} className="w-[4.5rem]"
+            <Select label="AM/PM" value={ampm} onChange={(v) => setAmpm(v as "AM" | "PM")} className="min-w-0 flex-1 md:w-[4.5rem] md:flex-none"
               options={[{ value: "AM", label: "AM" }, { value: "PM", label: "PM" }]} />
           )}
           <span className="inline-flex shrink-0 flex-col overflow-hidden rounded border border-amber-300 text-[11px]">

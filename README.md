@@ -9,6 +9,9 @@ Vedic astrology (Jyotish) Kundli web app. Sidereal (Lahiri) Swiss Ephemeris engi
 - `docs/samples/` - verification runs (New Delhi 1947)
 - `frontend/` - Next.js 16 + Tailwind 4 UI: input form, North/South Indian SVG charts (D1, D9, Gochar), planet table, panchang, dasha timeline, prediction dashboard (see `frontend/README.md`)
 
+## Put it online
+See [DEPLOY.md](DEPLOY.md): one free Render service built from `Dockerfile` (`render.yaml`).
+
 ## Run locally
 ```bash
 cd backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt

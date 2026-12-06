@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 const API_URL = process.env.SUNSHINE_API_URL ?? "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
+  // Self-contained server bundle for the Docker image (see /Dockerfile).
+  output: "standalone",
   // Let phones and tablets on the home network use the dev server
   // (`pnpm dev -H 0.0.0.0`), e.g. http://192.168.1.20:3000.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
