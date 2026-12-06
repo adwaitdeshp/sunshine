@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans_Devanagari } from "next/font/google";
+import {
+  Geist, Geist_Mono, Noto_Sans_Bengali, Noto_Sans_Devanagari, Noto_Sans_Gujarati, Noto_Sans_Kannada, Noto_Sans_Tamil, Noto_Sans_Telugu,
+} from "next/font/google";
 import "./globals.css";
 import { APP_NAME, COPYRIGHT, CREATOR, LICENSE_NAME, SOURCE_URL } from "@/lib/brand";
 import { Analytics } from "@/components/Analytics";
@@ -23,6 +25,14 @@ const notoDevanagari = Noto_Sans_Devanagari({
   preload: false,
 });
 
+// The other Indian scripts load only when a page actually uses them (preload: false).
+const notoGujarati = Noto_Sans_Gujarati({ variable: "--font-noto-gujarati", subsets: ["gujarati"], weight: ["400", "600", "700"], preload: false });
+const notoBengali = Noto_Sans_Bengali({ variable: "--font-noto-bengali", subsets: ["bengali"], weight: ["400", "600", "700"], preload: false });
+const notoTamil = Noto_Sans_Tamil({ variable: "--font-noto-tamil", subsets: ["tamil"], weight: ["400", "600", "700"], preload: false });
+const notoTelugu = Noto_Sans_Telugu({ variable: "--font-noto-telugu", subsets: ["telugu"], weight: ["400", "600", "700"], preload: false });
+const notoKannada = Noto_Sans_Kannada({ variable: "--font-noto-kannada", subsets: ["kannada"], weight: ["400", "600", "700"], preload: false });
+const INDIC_FONTS = [notoDevanagari, notoGujarati, notoBengali, notoTamil, notoTelugu, notoKannada].map((f) => f.variable).join(" ");
+
 const DESCRIPTION = `Vedic (sidereal Lahiri) birth chart, panchang, dasha and Parashari predictions. Created by ${CREATOR}.`;
 
 export const metadata: Metadata = {
@@ -41,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${notoDevanagari.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${INDIC_FONTS} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-gradient-to-b from-amber-50 to-orange-50/40 text-stone-900">
         <I18nProvider>{children}</I18nProvider>

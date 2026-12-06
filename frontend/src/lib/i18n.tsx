@@ -16,12 +16,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { MESSAGES, type MessageKey } from "./messages";
 
-export type Lang = "en" | "hi" | "mr";
+export type Lang = "en" | "hi" | "mr" | "gu" | "bn" | "ta" | "te" | "kn";
 
 export const LANGUAGES: { code: Lang; name: string; english: string }[] = [
   { code: "en", name: "English", english: "English" },
   { code: "hi", name: "हिन्दी", english: "Hindi" },
   { code: "mr", name: "मराठी", english: "Marathi" },
+  { code: "gu", name: "ગુજરાતી", english: "Gujarati" },
+  { code: "bn", name: "বাংলা", english: "Bengali" },
+  { code: "ta", name: "தமிழ்", english: "Tamil" },
+  { code: "te", name: "తెలుగు", english: "Telugu" },
+  { code: "kn", name: "ಕನ್ನಡ", english: "Kannada" },
 ];
 
 const STORAGE_KEY = "sunshine.lang";

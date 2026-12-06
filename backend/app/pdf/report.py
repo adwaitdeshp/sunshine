@@ -23,7 +23,7 @@ from .charts import chart_svg, d_model, transit_model
 FONTS = Path(__file__).parent / "fonts"
 SCRIPTS = ["latin", "devanagari", "gujarati", "bengali", "tamil", "telugu", "kannada"]
 FAMILY = ", ".join(f"'Noto {s}'" for s in SCRIPTS)
-HTML_LANG = {"en": "en", "hi": "hi", "mr": "mr"}
+HTML_LANG = {c: c for c in ("en", "hi", "mr", "gu", "bn", "ta", "te", "kn")}
 
 
 class PdfUnavailable(RuntimeError):
