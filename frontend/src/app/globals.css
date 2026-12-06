@@ -1,16 +1,27 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), var(--font-noto-devanagari);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), var(--font-noto-devanagari), system-ui, sans-serif;
 }
 
 /* Repeat the creator credit at the foot of every printed / PDF page. */
 @media print {
   .site-credit { position: fixed; bottom: 0; left: 0; right: 0; padding: 4px 0; background: white; }
   main { padding-bottom: 3rem; }
+}
+
+/* Browser print fallback (used only if the server cannot make the PDF):
+   a faint "Created by Adwait Deshpande" watermark on every printed page. */
+.print-watermark { display: none; }
+@media print {
+  .print-watermark {
+    display: block; position: fixed; top: 45%; left: 0; right: 0; text-align: center;
+    transform: rotate(-30deg); font-size: 48px; font-weight: 700; color: rgba(180, 83, 9, 0.1);
+    pointer-events: none; z-index: 50;
+  }
 }

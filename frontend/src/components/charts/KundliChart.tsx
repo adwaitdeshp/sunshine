@@ -19,7 +19,7 @@ export function divisionalModel(title: string, chart: DivisionalChart, grahas: G
 
 /** Gochar chart counted from the natal Moon sign (Chandra Lagna), using the
  * engine's `house_from_moon` for each transiting graha. */
-export function transitModel(k: Kundli): ChartModel {
+export function transitModel(k: Kundli, title = "Gochar"): ChartModel {
   const moon = k.grahas.find((g) => g.graha === "Moon")!;
   const houseSigns = Array.from({ length: 12 }, (_, h) => ((moon.sign_index - 1 + h) % 12) + 1);
   const houseBodies: ChartBody[][] = Array.from({ length: 12 }, () => []);
@@ -30,7 +30,7 @@ export function transitModel(k: Kundli): ChartModel {
       flags: t.retrograde && t.graha !== "Rahu" && t.graha !== "Ketu" ? "R" : "",
     });
   });
-  return { title: "Gochar", houseSigns, houseBodies, ascLabel: "Moon" };
+  return { title, houseSigns, houseBodies, ascLabel: "Moon" };
 }
 
 export function KundliChart({ model, style }: { model: ChartModel; style: ChartStyle }) {

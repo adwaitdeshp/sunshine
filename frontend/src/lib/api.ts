@@ -21,13 +21,37 @@ export async function searchPlaces(q: string, signal?: AbortSignal): Promise<Pla
   return (await asJson<{ results: PlaceResult[] }>(r)).results;
 }
 
-export async function getKundli(input: BirthInput): Promise<KundliResponse> {
+export async function getKundli(input: BirthInput, lang = "en"): Promise<KundliResponse> {
   const r = await fetch("/api/kundli", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, lang }),
   });
   return asJson<KundliResponse>(r);
+}
+
+export class PdfUnavailableError extends Error {}
+
+/** Full report as a PDF (rendered on the server with Indic fonts and the
+ * "Created by Adwait Deshpande" watermark). Triggers a file download. */
+export async function downloadPdf(input: BirthInput, lang: string, chartStyle: string): Promise<void> {
+  const r = await fetch("/api/pdf", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...input, lang, chart_style: chartStyle }),
+  });
+  if (r.status === 503) throw new PdfUnavailableError("unavailable");
+  if (!r.ok) await asJson(r);
+  const blob = await r.blob();
+  const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "sunshine-kundli.pdf";
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 export async function getConfig(): Promise<{ llm_provider: string | null; goatcounter?: string | null }> {

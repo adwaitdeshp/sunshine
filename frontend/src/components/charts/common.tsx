@@ -1,5 +1,6 @@
 import type { Graha, GrahaName } from "@/lib/types";
 import { GRAHA_ABBR, GRAHA_COLOR, grahaFlags, shortDeg } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 
 /** One body to draw inside a chart cell. All values come from engine JSON. */
 export interface ChartBody {
@@ -32,6 +33,7 @@ export function bodiesFor(names: GrahaName[], byName: Map<GrahaName, Graha>, wit
 export function BodyLabels({ bodies, cx, cy, maxPerCol = 4, size = 13 }: {
   bodies: ChartBody[]; cx: number; cy: number; maxPerCol?: number; size?: number;
 }) {
+  const { term } = useI18n();
   if (!bodies.length) return null;
   const cols = Math.ceil(bodies.length / maxPerCol);
   const perCol = Math.ceil(bodies.length / cols);
@@ -48,9 +50,9 @@ export function BodyLabels({ bodies, cx, cy, maxPerCol = 4, size = 13 }: {
         return (
           <text key={b.name} x={x} y={y} textAnchor="middle" dominantBaseline="central"
             fontSize={size} fill={GRAHA_COLOR[b.name]} fontWeight={600}>
-            <title>{`${b.name}${b.degree ? ` ${b.degree}` : ""}${b.flags?.includes("R") ? " retrograde" : ""}${b.flags?.includes("c") ? " combust" : ""}`}</title>
-            {GRAHA_ABBR[b.name]}
-            {b.flags ? <tspan fontSize={size * 0.7} dy={-4}>{b.flags}</tspan> : null}
+            <title>{`${term(b.name)}${b.degree ? ` ${b.degree}` : ""}${b.flags?.includes("R") ? ` ${term("retrograde")}` : ""}${b.flags?.includes("c") ? ` ${term("combust")}` : ""}`}</title>
+            {term(GRAHA_ABBR[b.name])}
+            {b.flags ? <tspan fontSize={size * 0.7} dy={-4}>{b.flags.split("").map((f) => term(f)).join("")}</tspan> : null}
             {b.degree ? (
               <tspan fontSize={size * 0.72} fontWeight={400} fill="#57534e" dy={b.flags ? 4 : 0} dx={2}>
                 {b.degree}

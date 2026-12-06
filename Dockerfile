@@ -22,6 +22,11 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r /tmp/requirements.txt
 
 # ---- 3. Runtime image ----
 FROM python:3.13-slim
+# Pango (+HarfBuzz, fontconfig) lets WeasyPrint lay out the PDF report with correct
+# Indic text shaping. The fonts themselves are bundled in backend/app/pdf/fonts.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libfontconfig1 \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
 COPY --from=py /wheels /wheels
 RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels \
