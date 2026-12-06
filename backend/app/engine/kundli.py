@@ -7,6 +7,8 @@ import swisseph as swe
 
 from . import ephemeris as eph
 from .constants import RASHIS, RASHI_LORDS
+from .ashtakavarga import ashtakavarga
+from .avakhada import avakhada
 from .dasha import vimshottari
 from .geo import Place, jd_to_local, to_utc
 from .grahas import compute_grahas
@@ -50,6 +52,8 @@ def compute_kundli(local_birth: datetime, place: Place, node: str = "true",
     d9 = _chart(d9_lagna, {g["graha"]: g["navamsa"]["sign_index"] - 1 for g in grahas})
 
     transits = compute_transits(jd_now, moon_lon, lagna_lon, node=node)
+    panchang = compute_panchang(jd, place.latitude, place.longitude, place.timezone, sunrise_mode)
+    moon = next(g for g in grahas if g["graha"] == "Moon")
 
     return {
         "meta": {
@@ -74,9 +78,12 @@ def compute_kundli(local_birth: datetime, place: Place, node: str = "true",
         },
         "lagna": {**sign_block(lagna_lon), "nakshatra": nakshatra_info(lagna_lon),
                   "navamsa_sign": RASHIS[d9_lagna]},
-        "panchang": compute_panchang(jd, place.latitude, place.longitude, place.timezone, sunrise_mode),
+        "panchang": panchang,
+        "avakhada": avakhada(sign_index(moon_lon), moon_lon % 30, moon["nakshatra"]["index"] - 1, lagna_sign,
+                             panchang["tithi"], moon["nakshatra"], moon["sign"], moon["sign_lord"]),
         "grahas": grahas,
         "charts": {"D1": d1, "D9": d9},
+        "ashtakavarga": ashtakavarga({g["graha"]: g["sign_index"] - 1 for g in grahas}, lagna_sign),
         "dasha": vimshottari(moon_lon, jd, place.timezone, jd_now),
         "transits": {
             "as_of_local": jd_to_local(jd_now, place.timezone).isoformat(),

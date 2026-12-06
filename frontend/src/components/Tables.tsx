@@ -1,5 +1,5 @@
 import type { Kundli } from "@/lib/types";
-import { fmtDateTime, fmtTime, signEnglish, signSanskrit } from "@/lib/format";
+import { fmtDateTime, fmtTime, SIGN_SHORT, signEnglish, signSanskrit } from "@/lib/format";
 
 const th = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-stone-500";
 const td = "px-3 py-2 text-sm text-stone-800 whitespace-nowrap";
@@ -133,5 +133,73 @@ export function TransitTable({ k }: { k: Kundli }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function binduCls(v: number, good: number, weak: number) {
+  return v >= good ? "bg-emerald-50 text-emerald-800 font-semibold" : v <= weak ? "bg-orange-50 text-orange-800" : "text-stone-700";
+}
+
+export function AshtakavargaTable({ k }: { k: Kundli }) {
+  const av = k.ashtakavarga;
+  const lagna0 = k.lagna.sign_index - 1;
+  const houses = Array.from({ length: 12 }, (_, h) => (lagna0 + h) % 12);
+  return (
+    <Card title="Ashtakavarga" right={<span className="text-xs text-stone-500">bindus by house from Lagna · SAV {av.sav_total}</span>}>
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-center text-sm">
+          <thead>
+            <tr className="border-b border-amber-100">
+              <th className={th}>Graha</th>
+              {houses.map((s, h) => (
+                <th key={h} className="px-1.5 py-2 text-xs font-semibold text-stone-500">
+                  H{h + 1}<div className="font-normal text-stone-400">{SIGN_SHORT[s]}</div>
+                </th>
+              ))}
+              <th className={th}>Total</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-amber-50">
+            {Object.entries(av.bav).map(([g, row]) => (
+              <tr key={g}>
+                <td className="px-3 py-1.5 text-left font-semibold">{g}</td>
+                {houses.map((s, h) => <td key={h} className={`px-1.5 py-1.5 ${binduCls(row[s], 5, 2)}`}>{row[s]}</td>)}
+                <td className="px-3 py-1.5 text-stone-600">{av.bav_totals[g]}</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-amber-200">
+              <td className="px-3 py-1.5 text-left font-semibold text-amber-900">SAV</td>
+              {av.sav_by_house.map((v, h) => <td key={h} className={`px-1.5 py-1.5 ${binduCls(v, 30, 24)}`}>{v}</td>)}
+              <td className="px-3 py-1.5 font-semibold text-amber-900">{av.sav_total}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-stone-500">SAV 28+ is average; 30+ (green) strengthens a house and transits through it, 24 or fewer (orange) weakens them. In each graha&apos;s own row, 5+ bindus favour its transit through that sign.</p>
+    </Card>
+  );
+}
+
+export function AvakhadaCard({ k }: { k: Kundli }) {
+  const a = k.avakhada;
+  const rows: [string, string][] = [
+    ["Janma Rashi", `${signSanskrit(a.janma_rashi)} (${signEnglish(a.janma_rashi)}) · lord ${a.rashi_lord}`],
+    ["Janma Nakshatra", `${a.janma_nakshatra} pada ${a.nakshatra_pada} · lord ${a.nakshatra_lord}`],
+    ["Janma Tithi", a.janma_tithi],
+    ["Varna", a.varna], ["Vashya", a.vashya], ["Yoni", a.yoni], ["Gana", a.gana],
+    ["Nadi", a.nadi], ["Tatva", a.tatva], ["Paya", a.paya],
+  ];
+  return (
+    <Card title="Avakhada Chakra">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm md:grid-cols-[auto_1fr_auto_1fr]">
+        {rows.map(([l, v]) => (
+          <div key={l} className="contents">
+            <dt className="text-stone-500">{l}</dt>
+            <dd className="font-medium text-stone-900">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs text-stone-500">{a.basis}</p>
+    </Card>
   );
 }

@@ -5,7 +5,7 @@ import { BirthForm } from "@/components/BirthForm";
 import { DashaTimeline } from "@/components/DashaTimeline";
 import { MonthlyPredictions } from "@/components/MonthlyPredictions";
 import { NarrativePanel, Predictions } from "@/components/Predictions";
-import { BirthSummary, Card, PanchangCard, PlanetTable, TransitTable } from "@/components/Tables";
+import { AshtakavargaTable, AvakhadaCard, BirthSummary, Card, PanchangCard, PlanetTable, TransitTable } from "@/components/Tables";
 import { divisionalModel, KundliChart, transitModel, type ChartStyle } from "@/components/charts/KundliChart";
 import { getConfig, getKundli } from "@/lib/api";
 import { fmtDateTime, signEnglish } from "@/lib/format";
@@ -73,6 +73,9 @@ export default function Home() {
             <PlanetTable k={k} />
             <PanchangCard k={k} />
           </div>
+
+          <AvakhadaCard k={k} />
+          <AshtakavargaTable k={k} />
 
           <Card title="Vimshottari Dasha" right={<span className="text-xs text-stone-500">365.25-day years · red marks the current period</span>}>
             <DashaTimeline k={k} />

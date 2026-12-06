@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getNarrative } from "@/lib/api";
 import type { BirthInput, Interpretation, Tone } from "@/lib/types";
 import { Card } from "./Tables";
+import { RATING_STYLE } from "./MonthlyPredictions";
 
 const TONE_STYLE: Record<Tone, string> = {
   positive: "border-emerald-300 bg-emerald-50",
@@ -35,7 +36,7 @@ export function Predictions({ interp }: { interp: Interpretation }) {
                   <p className="mt-1 text-sm text-stone-700">{s.summary}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {s.outlook && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${OUTLOOK[s.outlook]}`}>{s.outlook}</span>}
+                  {s.rating ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${RATING_STYLE[s.rating]}`}>{s.rating}</span> : s.outlook && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${OUTLOOK[s.outlook]}`}>{s.outlook}</span>}
                   <span className="text-stone-400">{open ? "−" : "+"}</span>
                 </div>
               </button>

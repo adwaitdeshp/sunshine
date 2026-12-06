@@ -44,6 +44,22 @@ def _ingress(g: str, jd0: float, jd1: float, node: str) -> float:
     return jd1
 
 
+def _speed(jd: float, g: str, node: str) -> float:
+    return eph.body(jd, g, node=node).speed
+
+
+def _station(g: str, jd0: float, jd1: float, node: str) -> float:
+    """JD where the longitudinal speed changes sign between jd0 and jd1."""
+    s0 = _speed(jd0, g, node) < 0
+    while jd1 - jd0 > 1 / 24:
+        mid = (jd0 + jd1) / 2
+        if (_speed(mid, g, node) < 0) == s0:
+            jd0 = mid
+        else:
+            jd1 = mid
+    return jd1
+
+
 def monthly_transits(natal_moon_lon: float, natal_lagna_lon: float, tz_name: str,
                      start: datetime, months: int = 12, node: str = "true") -> list[dict]:
     """`start` is any aware datetime; months start from its local calendar month."""
@@ -70,10 +86,20 @@ def monthly_transits(natal_moon_lon: float, natal_lagna_lon: float, tz_name: str
                     s_new = _sign_at(t + 1 / 1440, g, node)
                     ingresses.append({"at": jd_to_local(t, tz_name).isoformat(), "sign": RASHIS[s_new],
                                       "house_from_moon": (s_new - moon_sign) % 12 + 1})
+            stations = []
+            if g not in ("Rahu", "Ketu"):
+                for j0, j1 in ((samples["start"], samples["mid"]), (samples["mid"], samples["end"])):
+                    if (_speed(j0, g, node) < 0) != (_speed(j1, g, node) < 0):
+                        t = _station(g, j0, j1, node)
+                        stations.append({"at": jd_to_local(t, tz_name).isoformat(),
+                                         "turns": "retrograde" if _speed(t + 0.1, g, node) < 0 else "direct"})
             mid = pos["mid"]
             grahas.append({
                 "graha": g,
                 "sign_mid": RASHIS[signs["mid"]],
+                "sign_index_mid": signs["mid"] + 1,
+                "degree_mid": round(mid.longitude % 30, 4),
+                "stations": stations,
                 "house_from_moon": {k: (s - moon_sign) % 12 + 1 for k, s in signs.items()},
                 "house_from_lagna_mid": (signs["mid"] - lagna_sign) % 12 + 1,
                 "retrograde_mid": mid.speed < 0,

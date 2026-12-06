@@ -94,3 +94,48 @@ def test_place_labels_include_state():
     from app.api.places import search_places
     labels = [r["label"] for r in search_places("aurangabad", 5)]
     assert any("Maharashtra" in l for l in labels) and any("Bihar" in l for l in labels)
+
+
+def test_ashtakavarga_totals(india):
+    av = india["kundli"]["ashtakavarga"]
+    assert av["sav_total"] == 337 and sum(av["sav"]) == 337
+    assert av["bav_totals"] == {"Sun": 48, "Moon": 49, "Mars": 39, "Mercury": 54,
+                                "Jupiter": 56, "Venus": 52, "Saturn": 39}
+    assert all(0 <= v <= 8 for row in av["bav"].values() for v in row)
+
+
+def test_month_rating_matches_areas(india):
+    from app.interpret.areas import rate
+    for m in india["monthly"]["months"]:
+        mean = sum(a["score"] for a in m["areas"].values()) / 4
+        assert m["rating"] == rate(mean / 1.2)
+        # no sentence is shared between two areas
+        texts = [f["text"] for a in m["areas"].values() for f in a["factors"]]
+        assert len(texts) == len(set(texts))
+
+
+def test_vedha_blocks_favourable_transit():
+    from app.interpret.monthly import Month
+    from app.interpret.rules import Chart
+
+    class FakeChart:
+        k = {"ashtakavarga": {"bav": {p: [4] * 12 for p in ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")},
+                              "sav": [28] * 12}}
+    snap = {"grahas": [
+        {"graha": "Jupiter", "house_from_moon": {"mid": 11}, "sign_index_mid": 11, "sign_mid": "Kumbha (Aquarius)"},
+        {"graha": "Venus", "house_from_moon": {"mid": 8}, "sign_index_mid": 8, "sign_mid": "Vrishchika (Scorpio)"},
+    ]}
+    M = Month(FakeChart(), snap)
+    assert M.vedha_by("Jupiter") == "Venus"     # Jupiter 11th is obstructed by a graha in the 8th
+    q_blocked, why = M.quality("Jupiter")
+    assert "Vedha" in why and q_blocked < 0.6
+    assert Chart  # imported for type reference
+
+
+def test_avakhada_1947_delhi(india):
+    a = india["kundli"]["avakhada"]
+    assert a["janma_nakshatra"] == "Pushya" and a["nakshatra_pada"] == 1
+    assert a["varna"] == "Brahmin" and a["gana"] == "Deva" and a["yoni"].startswith("Mesha")
+    assert a["nadi"].startswith("Madhya") and a["vashya"].startswith("Jalachara")
+    assert a["tatva"].startswith("Jala") and a["paya"].startswith("Tamra")
+    assert a["janma_tithi"] == "Krishna Trayodashi"
