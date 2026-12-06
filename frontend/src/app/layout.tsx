@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { APP_NAME, COPYRIGHT, CREATOR } from "@/lib/brand";
+import { APP_NAME, COPYRIGHT, CREATOR, LICENSE_NAME, SOURCE_URL } from "@/lib/brand";
+import { Analytics } from "@/components/Analytics";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -39,7 +40,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <span className="font-semibold text-amber-900">{APP_NAME}</span> · Created by{" "}
           <span className="font-semibold text-amber-900">{CREATOR}</span>
           <span className="block text-xs text-stone-500">{COPYRIGHT}</span>
+          <a href={SOURCE_URL} target="_blank" rel="noopener" className="mt-1 inline-block text-xs text-amber-800 underline">
+            Source code ({LICENSE_NAME})
+          </a>
         </footer>
+        <Analytics />
       </body>
     </html>
   );

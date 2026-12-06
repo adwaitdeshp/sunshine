@@ -49,11 +49,26 @@ Delete the variable to open the site again.
 Set `SUNSHINE_LLM_PROVIDER` (`anthropic` or `gemini`) plus that provider's API key
 variable the same way. Without it the offline Parashari rules are used.
 
-## Licence reminder
+## Optional: see who visits (free, GoatCounter)
 
-Swiss Ephemeris is AGPL or commercial. A public website using it must either offer
-its complete source code to visitors (AGPL) or hold the Swiss Ephemeris Professional
-Licence from Astrodienst. See `NOTICE`.
+GoatCounter is a free, cookie-free visitor counter. It shows how many visits,
+which pages, countries, phone/computer type, browser and where visitors came from.
+It cannot show names or who exactly visited (that would need a login).
+
+1. Go to <https://www.goatcounter.com>, click **Sign up**.
+2. For **Code** type `sunshine-kundli` (or any free name), fill in email and password,
+   and click **Sign up**. Your stats page is `https://sunshine-kundli.goatcounter.com`.
+3. In Render, open the service, then **Environment** > **Add Environment Variable**:
+   key `SUNSHINE_GOATCOUNTER`, value `sunshine-kundli` (the code from step 2).
+   Click **Save Changes**.
+
+## Licence (AGPL-3.0)
+
+Sunshine is free software under the GNU AGPL-3.0, the same licence as the Swiss
+Ephemeris it uses. Every page links to the source code in the footer. For that link
+to work for visitors, the GitHub repository must be **public**
+(GitHub > sunshine > Settings > General > Danger Zone > Change visibility > Public).
+The "Created by Adwait Deshpande" credit must be kept by anyone who copies it (NOTICE).
 
 ## Run the same container locally
 

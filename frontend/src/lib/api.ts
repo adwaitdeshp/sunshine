@@ -30,7 +30,7 @@ export async function getKundli(input: BirthInput): Promise<KundliResponse> {
   return asJson<KundliResponse>(r);
 }
 
-export async function getConfig(): Promise<{ llm_provider: string | null }> {
+export async function getConfig(): Promise<{ llm_provider: string | null; goatcounter?: string | null }> {
   return asJson(await fetch("/api/config"));
 }
 

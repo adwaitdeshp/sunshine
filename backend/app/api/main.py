@@ -13,7 +13,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
-from ..brand import APP_NAME, COPYRIGHT, CREATOR
+from ..brand import APP_NAME, COPYRIGHT, CREATOR, LICENSE_NAME, SOURCE_URL
 
 from ..engine import compute_kundli, place_from_coords, resolve_place
 from ..interpret import interpret
@@ -119,7 +119,10 @@ def health():
 @app.get("/api/config")
 def config():
     name = os.environ.get("SUNSHINE_LLM_PROVIDER", "").strip().lower() or None
-    return {"llm_provider": name, "nominatim": os.environ.get("SUNSHINE_NOMINATIM", "1") == "1"}
+    # Visitor stats are off unless the GoatCounter site code is set, e.g. "sunshine-kundli".
+    goat = re.sub(r"[^a-z0-9-]", "", os.environ.get("SUNSHINE_GOATCOUNTER", "").strip().lower()) or None
+    return {"llm_provider": name, "nominatim": os.environ.get("SUNSHINE_NOMINATIM", "1") == "1",
+            "goatcounter": goat, "source_code": SOURCE_URL, "license": LICENSE_NAME}
 
 
 @app.get("/api/places")
