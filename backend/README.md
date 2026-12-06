@@ -18,8 +18,8 @@ uvicorn app.api.main:app --reload --port 8000
 ```
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/places?q=ako` | City type-ahead from bundled GeoNames cities5000 (Nominatim forbids autocomplete) |
-| `POST /api/kundli` | `{date: "DD/MM/YYYY", time: "HH:MM:SS" or "hh:mm:ss AM", place: {name, latitude, longitude}}` (or `place_query`), optional `node`, `sunrise_mode`, `fold` → `{kundli, interpretation}` |
+| `GET /api/places?q=ako` | City type-ahead with state and district (bundled GeoNames extract `app/api/data/cities.tsv.gz`: all Indian towns >= 1000 people, elsewhere >= 5000; rebuild with `scripts/build_cities.py`). Add hints after a comma, e.g. `aurangabad, bihar` |
+| `POST /api/kundli` | `{date: "DD/MM/YYYY", time: "HH:MM:SS" or "hh:mm:ss AM", place: {name, latitude, longitude}}` (or `place_query`), optional `node`, `sunrise_mode`, `fold` → `{kundli, interpretation, monthly}` (monthly = next 12 months from dasha + gochar) |
 | `POST /api/narrative` | Same input; recomputes the chart server-side and passes the exact JSON + rule reading to an LLM |
 | `GET /api/config` | Which optional features are on |
 
@@ -48,7 +48,8 @@ app/engine/panchang.py    vara, tithi, nakshatra, yoga, karana (+ end times)
 app/engine/dasha.py       Vimshottari MD/AD/PD
 app/engine/transits.py    Gochar from Chandra Lagna, Sade Sati
 app/engine/kundli.py      compute_kundli() → one JSON dict
-app/interpret/            Parashari rules + optional LLM narrative hook
+app/engine/monthly.py     month-by-month transit snapshots and timed ingresses
+app/interpret/            Parashari rules, monthly predictions, optional LLM narrative hook
 app/api/                  FastAPI app and city autocomplete index
 scripts/verify_chart.py   CLI verification
 ```

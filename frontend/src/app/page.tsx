@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BirthForm } from "@/components/BirthForm";
 import { DashaTimeline } from "@/components/DashaTimeline";
+import { MonthlyPredictions } from "@/components/MonthlyPredictions";
 import { NarrativePanel, Predictions } from "@/components/Predictions";
 import { BirthSummary, Card, PanchangCard, PlanetTable, TransitTable } from "@/components/Tables";
 import { divisionalModel, KundliChart, transitModel, type ChartStyle } from "@/components/charts/KundliChart";
@@ -97,6 +98,11 @@ export default function Home() {
           <section className="space-y-3">
             <h2 className="text-xl font-semibold text-amber-900">Predictions (Parashari rules)</h2>
             <Predictions interp={data.interpretation} />
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl font-semibold text-amber-900">Monthly predictions (next 12 months)</h2>
+            <MonthlyPredictions months={data.monthly.months} method={data.monthly.method} />
           </section>
 
           <Card title="AI narrative (optional)">

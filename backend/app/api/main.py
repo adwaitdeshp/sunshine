@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..engine import compute_kundli, place_from_coords, resolve_place
 from ..interpret import interpret
+from ..engine.monthly import monthly_transits
 from ..interpret.llm import get_provider
+from ..interpret.monthly import monthly_predictions
 from .places import search_places
 
 @asynccontextmanager
@@ -116,10 +118,18 @@ def places(q: str = Query(min_length=1, max_length=80), limit: int = Query(8, ge
     return {"results": search_places(q, limit)}
 
 
+def _monthly(k: dict, node: str, months: int = 12) -> dict:
+    moon = next(g["longitude"] for g in k["grahas"] if g["graha"] == "Moon")
+    start = datetime.fromisoformat(k["meta"]["computed_at_utc"])
+    snaps = monthly_transits(moon, k["lagna"]["longitude"], k["birth"]["place"]["timezone"],
+                             start, months=months, node=node)
+    return monthly_predictions(k, snaps)
+
+
 @app.post("/api/kundli")
 def kundli(b: BirthIn):
     k = _compute(b)
-    return {"kundli": k, "interpretation": interpret(k)}
+    return {"kundli": k, "interpretation": interpret(k), "monthly": _monthly(k, b.node)}
 
 
 @app.post("/api/narrative")

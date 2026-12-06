@@ -96,3 +96,18 @@ def test_lahiri_in_worker_threads():
     with ThreadPoolExecutor(4) as ex:
         results = set(ex.map(moon_nak, range(8)))
     assert results == {(23.125451, "Pushya")}
+
+
+def test_monthly_ingress_timing():
+    """Ingress times are bisected: the sign just before differs from just after."""
+    from app.engine.monthly import monthly_transits
+    from app.engine.ephemeris import body
+    from app.engine.zodiac import sign_index
+    import swisseph as swe
+    snaps = monthly_transits(93.98, 37.74, "Asia/Kolkata", NOW, months=2)
+    ing = [(g["graha"], i) for m in snaps for g in m["grahas"] for i in g["ingresses"]]
+    assert ing, "Sun changes sign every month"
+    g, i = next(x for x in ing if x[0] == "Sun")
+    t = datetime.fromisoformat(i["at"]).astimezone(timezone.utc)
+    jd = swe.julday(t.year, t.month, t.day, t.hour + t.minute / 60 + t.second / 3600)
+    assert sign_index(body(jd - 2 / 1440, "Sun").longitude) != sign_index(body(jd + 2 / 1440, "Sun").longitude)

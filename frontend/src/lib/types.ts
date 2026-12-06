@@ -155,14 +155,37 @@ export interface Interpretation {
   disclaimer: string;
 }
 
+export interface MonthFactor extends Factor {
+  value?: number;
+}
+
+export interface MonthPrediction {
+  month: string; // YYYY-MM
+  label: string;
+  tone: "favourable" | "mixed" | "demanding";
+  score: number;
+  summary: string;
+  dasha: {
+    mahadasha: string | null;
+    antardasha: string | null;
+    pratyantardashas: { md: string; ad: string; lord: string; start: string; end: string }[];
+  };
+  highlights: Factor[];
+  areas: Record<"career" | "finance" | "relationships" | "health",
+    { title: string; outlook: "supportive" | "mixed" | "challenging"; factors: MonthFactor[] }>;
+}
+
 export interface KundliResponse {
   kundli: Kundli;
   interpretation: Interpretation;
+  monthly: { method: string; months: MonthPrediction[] };
 }
 
 export interface PlaceResult {
   name: string;
   label: string;
+  state: string;
+  district: string;
   country: string;
   country_code: string;
   latitude: number;

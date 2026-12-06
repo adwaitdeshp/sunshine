@@ -76,3 +76,21 @@ def test_narrative_off_by_default(client):
     os.environ.pop("SUNSHINE_LLM_PROVIDER", None)
     r = client.post("/api/narrative", json={"date": "15/08/1947", "time": "00:00", "place": DELHI})
     assert r.status_code == 503
+
+
+def test_monthly_predictions(india):
+    mo = india["monthly"]["months"]
+    assert len(mo) == 12
+    first = mo[0]
+    assert set(first["areas"]) == {"career", "finance", "relationships", "health"}
+    assert first["tone"] in {"favourable", "mixed", "demanding"}
+    assert first["dasha"]["mahadasha"] == india["kundli"]["dasha"]["current"]["mahadasha"]["lord"]
+    # months are consecutive
+    ys = [tuple(map(int, m["month"].split("-"))) for m in mo]
+    assert all((b[0] * 12 + b[1]) - (a[0] * 12 + a[1]) == 1 for a, b in zip(ys, ys[1:]))
+
+
+def test_place_labels_include_state():
+    from app.api.places import search_places
+    labels = [r["label"] for r in search_places("aurangabad", 5)]
+    assert any("Maharashtra" in l for l in labels) and any("Bihar" in l for l in labels)

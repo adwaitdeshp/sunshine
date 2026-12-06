@@ -5,26 +5,26 @@ import { searchPlaces } from "@/lib/api";
 import type { BirthInput, PlaceResult } from "@/lib/types";
 import type { ChartStyle } from "./charts/KundliChart";
 
-const DATE_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
-const TIME_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August",
+  "September", "October", "November", "December"];
+const THIS_YEAR = new Date().getFullYear();
+// Bundled ephemeris covers 1800-2399; list newest years first.
+const YEARS = Array.from({ length: THIS_YEAR - 1800 + 1 }, (_, i) => THIS_YEAR - i);
+const pad = (n: number) => String(n).padStart(2, "0");
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
-function validDate(s: string): string | null {
-  const m = s.trim().match(DATE_RE);
-  if (!m) return "Use DD/MM/YYYY";
-  const [d, mo, y] = [+m[1], +m[2], +m[3]];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return "Not a real date";
-  if (y < 1800 || y > 2399) return "Ephemeris covers 1800–2399";
-  return null;
-}
-
-function validTime(s: string, mode: "24h" | "AM" | "PM"): string | null {
-  const m = s.trim().match(TIME_RE);
-  if (!m) return "Use HH:MM:SS";
-  const [h, mi, sec] = [+m[1], +m[2], +(m[3] ?? 0)];
-  if (mi > 59 || sec > 59) return "Minutes and seconds must be 0–59";
-  if (mode === "24h" ? h > 23 : h < 1 || h > 12) return mode === "24h" ? "Hour must be 0–23" : "Hour must be 1–12";
-  return null;
+function Select({ label, value, onChange, options, className = "" }: {
+  label: string; value: string; onChange: (v: string) => void;
+  options: { value: string; label: string }[]; className?: string;
+}) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
+      className={`rounded-lg border border-amber-200 bg-white px-2 py-2 text-stone-900 shadow-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200 ${value === "" ? "text-stone-400" : ""} ${className}`}>
+      <option value="" disabled>{label}</option>
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
 }
 
 export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
@@ -33,9 +33,14 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
   onChartStyle: (s: ChartStyle) => void;
   onSubmit: (input: BirthInput) => void;
 }) {
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [mode, setMode] = useState<"24h" | "AM" | "PM">("24h");
+  const [day, setDay] = useState("");
+  const [month, setMonth] = useState("");
+  const [year, setYear] = useState("");
+  const [hour, setHour] = useState("");
+  const [minute, setMinute] = useState("");
+  const [second, setSecond] = useState("00");
+  const [clock, setClock] = useState<"12h" | "24h">("12h");
+  const [ampm, setAmpm] = useState<"AM" | "PM">("AM");
   const [query, setQuery] = useState("");
   const [place, setPlace] = useState<PlaceResult | null>(null);
   const [results, setResults] = useState<PlaceResult[]>([]);
@@ -73,8 +78,9 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
     setOpen(false);
   };
 
-  const dateErr = validDate(date);
-  const timeErr = validTime(time, mode);
+  const maxDay = year && month ? daysIn(+year, +month) : 31;
+  const dateErr = !day || !month || !year ? "Choose day, month and year" : +day > maxDay ? `${MONTH_NAMES[+month - 1]} ${year} has ${maxDay} days` : null;
+  const timeErr = hour === "" || minute === "" ? "Choose hour and minute" : null;
   const placeErr = place ? null : "Pick a city from the list";
   const canSubmit = !dateErr && !timeErr && !placeErr && !loading;
 
@@ -82,10 +88,10 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
     e.preventDefault();
     setTouched(true);
     if (!canSubmit || !place) return;
-    const t = time.trim().split(":").length === 2 ? `${time.trim()}:00` : time.trim();
+    const t = `${pad(+hour)}:${pad(+minute)}:${pad(+second)}`;
     onSubmit({
-      date: date.trim(),
-      time: mode === "24h" ? t : `${t} ${mode}`,
+      date: `${pad(+day)}/${pad(+month)}/${year}`,
+      time: clock === "24h" ? t : `${t} ${ampm}`,
       place: { name: place.label, latitude: place.latitude, longitude: place.longitude },
       node,
       sunrise_mode: sunrise,
@@ -97,29 +103,52 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
 
   return (
     <form onSubmit={submit} className="grid gap-4 rounded-2xl border border-amber-200 bg-white/80 p-5 shadow-sm md:grid-cols-12" noValidate>
-      <div className="md:col-span-3">
-        <label className="mb-1 block text-sm font-medium text-stone-700" htmlFor="dob">Birth date</label>
-        <input id="dob" className={field} placeholder="DD/MM/YYYY" inputMode="numeric" value={date}
-          onChange={(e) => setDate(e.target.value)} autoComplete="off" />
+      <fieldset className="md:col-span-5 lg:col-span-4">
+        <legend className="mb-1 block text-sm font-medium text-stone-700">Birth date</legend>
+        <div className="flex gap-1.5">
+          <Select label="Day" value={day} onChange={setDay} className="w-[4.5rem]"
+            options={range(1, maxDay).map((d) => ({ value: String(d), label: pad(d) }))} />
+          <Select label="Month" value={month} onChange={setMonth} className="min-w-0 flex-1"
+            options={MONTH_NAMES.map((n, i) => ({ value: String(i + 1), label: n }))} />
+          <Select label="Year" value={year} onChange={setYear} className="w-[5.5rem]"
+            options={YEARS.map((y) => ({ value: String(y), label: String(y) }))} />
+        </div>
         {err(dateErr)}
-      </div>
-      <div className="md:col-span-3">
-        <label className="mb-1 block text-sm font-medium text-stone-700" htmlFor="tob">Birth time</label>
-        <div className="flex gap-2">
-          <input id="tob" className={field} placeholder="HH:MM:SS" inputMode="numeric" value={time}
-            onChange={(e) => setTime(e.target.value)} autoComplete="off" />
-          <select aria-label="Time format" className="rounded-lg border border-amber-200 bg-white px-2 text-sm"
-            value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-            <option value="24h">24h</option>
-            <option value="AM">AM</option>
-            <option value="PM">PM</option>
-          </select>
+      </fieldset>
+      <fieldset className="md:col-span-7 lg:col-span-4">
+        <legend className="mb-1 block text-sm font-medium text-stone-700">Birth time</legend>
+        <div className="flex gap-1.5">
+          <Select label="Hour" value={hour} onChange={setHour} className="w-[4.5rem]"
+            options={(clock === "12h" ? range(1, 12) : range(0, 23)).map((h) => ({ value: String(h), label: pad(h) }))} />
+          <Select label="Min" value={minute} onChange={setMinute} className="w-[4.5rem]"
+            options={range(0, 59).map((m) => ({ value: String(m), label: pad(m) }))} />
+          <Select label="Sec" value={second} onChange={setSecond} className="w-[4.5rem]"
+            options={range(0, 59).map((m) => ({ value: String(m), label: pad(m) }))} />
+          {clock === "12h" && (
+            <Select label="AM/PM" value={ampm} onChange={(v) => setAmpm(v as "AM" | "PM")} className="w-[4.5rem]"
+              options={[{ value: "AM", label: "AM" }, { value: "PM", label: "PM" }]} />
+          )}
+          <span className="inline-flex shrink-0 flex-col overflow-hidden rounded border border-amber-300 text-[11px]">
+            {(["12h", "24h"] as const).map((c) => (
+              <button key={c} type="button" aria-pressed={clock === c}
+                onClick={() => {
+                  if (c === clock) return;
+                  if (hour !== "") {
+                    const h = +hour;
+                    if (c === "24h") setHour(String((h % 12) + (ampm === "PM" ? 12 : 0)));
+                    else { setAmpm(h >= 12 ? "PM" : "AM"); setHour(String(h % 12 === 0 ? 12 : h % 12)); }
+                  }
+                  setClock(c);
+                }}
+                className={`px-1.5 py-0.5 ${clock === c ? "bg-amber-500 text-white" : "bg-white text-stone-600"}`}>{c}</button>
+            ))}
+          </span>
         </div>
         {err(timeErr)}
-      </div>
-      <div className="relative md:col-span-6">
+      </fieldset>
+      <div className="relative md:col-span-12 lg:col-span-4">
         <label className="mb-1 block text-sm font-medium text-stone-700" htmlFor="pob">Birth place</label>
-        <input id="pob" className={field} placeholder="Start typing a city…" value={query} role="combobox"
+        <input id="pob" className={field} placeholder="Start typing a city, e.g. Aurangabad or Aurangabad, Bihar" value={query} role="combobox"
           aria-expanded={open} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
           onChange={(e) => { setQuery(e.target.value); setPlace(null); if (e.target.value.trim().length < 2) { setResults([]); setOpen(false); } }}
           onFocus={() => results.length && !place && setOpen(true)}
@@ -132,24 +161,33 @@ export function BirthForm({ loading, chartStyle, onChartStyle, onSubmit }: {
             if (e.key === "Escape") setOpen(false);
           }} />
         {open && results.length > 0 && (
-          <ul id={listId} role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-amber-200 bg-white shadow-lg">
+          <ul id={listId} role="listbox" className="absolute right-0 z-20 mt-1 max-h-80 w-full min-w-[min(30rem,90vw)] overflow-auto rounded-lg border border-amber-200 bg-white shadow-lg">
             {results.map((r, i) => (
               <li key={r.geonameid} role="option" aria-selected={i === active}
                 onMouseDown={(e) => { e.preventDefault(); choose(r); }}
                 onMouseEnter={() => setActive(i)}
                 className={`cursor-pointer px-3 py-2 text-sm ${i === active ? "bg-amber-50" : ""}`}>
-                <span className="font-medium text-stone-900">{r.name}</span>
-                <span className="text-stone-500">, {r.country}</span>
-                <span className="float-right text-xs text-stone-400">
-                  {r.latitude.toFixed(2)}, {r.longitude.toFixed(2)} · {r.timezone}
-                </span>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span>
+                    <span className="font-medium text-stone-900">{r.name}</span>
+                    <span className="text-stone-600">
+                      {[r.district && r.district !== r.name ? r.district : "", r.state, r.country].filter(Boolean).map((x) => `, ${x}`).join("")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-stone-400">
+                    {r.latitude.toFixed(2)}, {r.longitude.toFixed(2)}
+                  </span>
+                </div>
+                <div className="text-xs text-stone-400">
+                  {r.population > 0 ? `pop. ${r.population.toLocaleString("en-IN")} · ` : ""}{r.timezone}
+                </div>
               </li>
             ))}
           </ul>
         )}
         {place ? (
           <p className="mt-1 text-xs text-stone-500">
-            {place.latitude.toFixed(4)}°, {place.longitude.toFixed(4)}° · {place.timezone} (historical offsets applied by the server)
+            {place.label} · {place.latitude.toFixed(4)}°, {place.longitude.toFixed(4)}° · {place.timezone}
           </p>
         ) : err(placeErr)}
       </div>
