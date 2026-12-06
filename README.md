@@ -1,5 +1,7 @@
 # Sunshine
 
+**Created by Adwait Deshpande.** © 2026 Adwait Deshpande. All rights reserved. See [NOTICE](NOTICE).
+
 Vedic astrology (Jyotish) Kundli web app. Sidereal (Lahiri) Swiss Ephemeris engine, whole sign houses, true node by default.
 
 - Architecture proposal (approved 2026-12-06): https://claude.ai/artifact/CbjGezzfJCv3nnKhvnpvBq

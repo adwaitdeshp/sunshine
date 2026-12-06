@@ -13,6 +13,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
+from ..brand import APP_NAME, COPYRIGHT, CREATOR
 
 from ..engine import compute_kundli, place_from_coords, resolve_place
 from ..interpret import interpret
@@ -27,7 +28,15 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Sunshine Kundli API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title=f"{APP_NAME} API", version="0.1.0", lifespan=lifespan,
+              description=f"Created by {CREATOR}. {COPYRIGHT}", contact={"name": CREATOR})
+
+
+@app.middleware("http")
+async def _credit_header(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Created-By"] = CREATOR
+    return response
 origins = [o for o in os.environ.get("SUNSHINE_CORS_ORIGINS", "http://localhost:3000").split(",") if o]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 

@@ -139,3 +139,9 @@ def test_avakhada_1947_delhi(india):
     assert a["nadi"].startswith("Madhya") and a["vashya"].startswith("Jalachara")
     assert a["tatva"].startswith("Jala") and a["paya"].startswith("Tamra")
     assert a["janma_tithi"] == "Krishna Trayodashi"
+
+
+def test_creator_credit(client, india):
+    assert india["kundli"]["meta"]["created_by"] == "Adwait Deshpande"
+    assert "Adwait Deshpande" in india["interpretation"]["disclaimer"]
+    assert client.get("/api/health").headers["X-Created-By"] == "Adwait Deshpande"

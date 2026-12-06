@@ -10,6 +10,7 @@ import { divisionalModel, KundliChart, transitModel, type ChartStyle } from "@/c
 import { getConfig, getKundli } from "@/lib/api";
 import { fmtDateTime, signEnglish } from "@/lib/format";
 import type { BirthInput, KundliResponse } from "@/lib/types";
+import { CREATOR } from "@/lib/brand";
 
 export default function Home() {
   const [style, setStyle] = useState<ChartStyle>("north");
@@ -47,6 +48,7 @@ export default function Home() {
           <p className="text-sm text-stone-600">
             Vedic birth chart · Swiss Ephemeris, sidereal Lahiri, whole sign houses
           </p>
+          <p className="mt-1 text-sm font-medium text-amber-800">Created by {CREATOR}</p>
         </div>
       </header>
 

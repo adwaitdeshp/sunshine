@@ -390,5 +390,6 @@ def interpret(k: dict) -> dict:
         "manglik": mg,
         "sections": sections,
         "disclaimer": ("Rule-based Parashari reading generated from the calculated chart. "
-                       "It is indicative, not deterministic, and does not replace a full consultation."),
+                       "It is indicative, not deterministic, and does not replace a full consultation. "
+                       "Sunshine Kundli, created by Adwait Deshpande."),
     }
