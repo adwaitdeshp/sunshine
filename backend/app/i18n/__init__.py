@@ -33,6 +33,11 @@ LANGUAGES: dict[str, tuple[str, str, str]] = {
     "en": ("English", "English", "reviewed"),
     "hi": ("हिन्दी", "Hindi", "reviewed"),
     "mr": ("मराठी", "Marathi", "reviewed"),
+    "gu": ("ગુજરાતી", "Gujarati", "machine"),
+    "bn": ("বাংলা", "Bengali", "machine"),
+    "ta": ("தமிழ்", "Tamil", "machine"),
+    "te": ("తెలుగు", "Telugu", "machine"),
+    "kn": ("ಕನ್ನಡ", "Kannada", "machine"),
 }
 
 _lang: ContextVar[str] = ContextVar("sunshine_lang", default="en")
@@ -103,7 +108,17 @@ def terms(xs) -> list[str]:
 # Jyotish texts (दशम भाव / दशम स्थान) and do not change with grammatical case.
 _SANSKRIT_ORD = ["", "प्रथम", "द्वितीय", "तृतीय", "चतुर्थ", "पंचम", "षष्ठ", "सप्तम",
                  "अष्टम", "नवम", "दशम", "एकादश", "द्वादश"]
-_ORDINALS = {"hi": _SANSKRIT_ORD, "mr": _SANSKRIT_ORD}
+# Gujarati, Bengali, Telugu and Kannada Jyotish texts use the same Sanskrit
+# ordinals in their own script. Tamil writes "10ஆம்" (10th) instead.
+_ORDINALS = {
+    "hi": _SANSKRIT_ORD,
+    "mr": _SANSKRIT_ORD,
+    "gu": ["", "પ્રથમ", "દ્વિતીય", "તૃતીય", "ચતુર્થ", "પંચમ", "ષષ્ઠ", "સપ્તમ", "અષ્ટમ", "નવમ", "દશમ", "એકાદશ", "દ્વાદશ"],
+    "bn": ["", "প্রথম", "দ্বিতীয়", "তৃতীয়", "চতুর্থ", "পঞ্চম", "ষষ্ঠ", "সপ্তম", "অষ্টম", "নবম", "দশম", "একাদশ", "দ্বাদশ"],
+    "te": ["", "ప్రథమ", "ద్వితీయ", "తృతీయ", "చతుర్థ", "పంచమ", "షష్ఠ", "సప్తమ", "అష్టమ", "నవమ", "దశమ", "ఏకాదశ", "ద్వాదశ"],
+    "kn": ["", "ಪ್ರಥಮ", "ದ್ವಿತೀಯ", "ತೃತೀಯ", "ಚತುರ್ಥ", "ಪಂಚಮ", "ಷಷ್ಠ", "ಸಪ್ತಮ", "ಅಷ್ಟಮ", "ನವಮ", "ದಶಮ", "ಏಕಾದಶ", "ದ್ವಾದಶ"],
+    "ta": [""] + [f"{n}ஆம்" for n in range(1, 13)],
+}
 
 
 def ordinal(n: int) -> str:
@@ -114,7 +129,8 @@ def ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
-_AND = {"en": " and ", "hi": " और ", "mr": " आणि "}
+_AND = {"en": " and ", "hi": " और ", "mr": " आणि ", "gu": " અને ", "bn": " ও ",
+        "ta": " மற்றும் ", "te": " మరియు ", "kn": " ಮತ್ತು "}
 
 
 def join_and(items: list[str]) -> str:

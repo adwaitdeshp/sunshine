@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), var(--font-noto-devanagari);
+  --font-sans: var(--font-geist-sans), var(--font-noto-devanagari), var(--font-noto-gujarati), var(--font-noto-bengali), var(--font-noto-tamil), var(--font-noto-telugu), var(--font-noto-kannada);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
-  font-family: var(--font-geist-sans), var(--font-noto-devanagari), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), var(--font-noto-devanagari), var(--font-noto-gujarati), var(--font-noto-bengali), var(--font-noto-tamil), var(--font-noto-telugu), var(--font-noto-kannada), system-ui, sans-serif;
 }
 
 /* Repeat the creator credit at the foot of every printed / PDF page. */

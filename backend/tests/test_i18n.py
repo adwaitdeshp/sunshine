@@ -14,6 +14,10 @@ from app.i18n.extract import missing  # noqa: E402
 DELHI = {"name": "New Delhi", "latitude": 28.62137, "longitude": 77.2148}
 BIRTH = {"date": "15/08/1947", "time": "00:00:00", "place": DELHI}
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
+SCRIPT = {  # Unicode block each language is written in
+    "hi": DEVANAGARI, "mr": DEVANAGARI, "gu": re.compile(r"[\u0A80-\u0AFF]"), "bn": re.compile(r"[\u0980-\u09FF]"),
+    "ta": re.compile(r"[\u0B80-\u0BFF]"), "te": re.compile(r"[\u0C00-\u0C7F]"), "kn": re.compile(r"[\u0C80-\u0CFF]"),
+}
 
 
 @pytest.fixture(scope="module")
@@ -42,6 +46,10 @@ def test_helpers():
         assert ordinal(10) == "दशम" and term("Jupiter") == "गुरु" and T("Career") == "करियर"
     with use_lang("mr"):
         assert term("Saturn") == "शनी" and term("Mesha (Aries)") == "मेष"
+    with use_lang("ta"):
+        assert ordinal(7) == "7ஆம்" and term("Pushya") == "பூசம்"
+    with use_lang("bn"):
+        assert ordinal(10) == "দশম" and term("Moon") == "চন্দ্র"
     assert term("Jupiter") == "Jupiter"
 
 
@@ -52,16 +60,24 @@ def test_english_unchanged(client):
     assert r["i18n"]["lang"] == "en"
 
 
-@pytest.mark.parametrize("lang", ["hi", "mr"])
+@pytest.mark.parametrize("lang", sorted(SCRIPT))
 def test_predictions_translated(client, lang):
+    script = SCRIPT[lang]
     r = client.post("/api/kundli", json={**BIRTH, "lang": lang}).json()
     sections = r["interpretation"]["sections"]
-    assert all(DEVANAGARI.search(s["summary"]) for s in sections)
-    assert all(DEVANAGARI.search(f["text"]) for s in sections for f in s["factors"])
-    assert all(DEVANAGARI.search(m["summary"]) for m in r["monthly"]["months"])
-    assert r["i18n"]["terms"]["Moon"] == "चंद्र"
+    assert all(script.search(s["summary"]) for s in sections)
+    assert all(script.search(f["text"]) for s in sections for f in s["factors"])
+    assert all(script.search(m["summary"]) for m in r["monthly"]["months"])
+    assert script.search(r["i18n"]["terms"]["Moon"])
+    if lang not in ("hi", "mr"):
+        # no Devanagari letters left over (the danda । is shared by Bengali)
+        assert not re.search(r"[\u0900-\u0963\u0966-\u097F]", str(r["interpretation"]) + str(r["monthly"]))
     # canonical engine data stays English
     assert r["kundli"]["lagna"]["sign"] == "Vrishabha (Taurus)"
+
+
+def test_every_language_listed():
+    assert set(SCRIPT) | {"en"} == set(LANGUAGES)
 
 
 def test_unknown_language_rejected(client):
