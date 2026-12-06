@@ -70,6 +70,21 @@ to work for visitors, the GitHub repository must be **public**
 (GitHub > sunshine > Settings > General > Danger Zone > Change visibility > Public).
 The "Created by Adwait Deshpande" credit must be kept by anyone who copies it (NOTICE).
 
+## Going private later
+
+If you later want the code private again (for example to sell the app):
+
+1. Buy the **Swiss Ephemeris Professional Licence** from Astrodienst
+   (<https://www.astro.com/swisseph/>). This replaces the AGPL for the ephemeris.
+2. Change Sunshine's own licence: replace `LICENSE` and `NOTICE` with your new terms
+   and remove the "Source code" link from the footer (`frontend/src/lib/brand.ts`,
+   `frontend/src/app/layout.tsx`). Ask Claude to do this step.
+3. Make the repository private: GitHub > sunshine > **Settings** > **General** >
+   **Danger Zone** > **Change visibility** > **Private**. Render keeps deploying.
+
+Versions already published under the AGPL stay AGPL: anyone who downloaded them
+may keep using and sharing those copies. Only new versions are covered by the new licence.
+
 ## Run the same container locally
 
 ```bash
