@@ -6,6 +6,7 @@ approximated: all positions come from swe.calc_ut / swe.houses_ex.
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,17 +14,19 @@ import swisseph as swe
 
 EPHE_PATH = os.environ.get("SUNSHINE_EPHE_PATH", str(Path(__file__).resolve().parents[2] / "ephe"))
 
-_configured = False
+# Swiss Ephemeris keeps its settings (ephemeris path, sidereal mode) in
+# thread-local storage, so a worker thread that was never configured silently
+# falls back to the default ayanamsa (Fagan/Bradley). Configure per thread.
+_tls = threading.local()
 
 
 def configure() -> None:
-    """Idempotent global Swiss Ephemeris setup (sidereal Lahiri)."""
-    global _configured
-    if _configured:
+    """Idempotent per-thread Swiss Ephemeris setup (sidereal Lahiri)."""
+    if getattr(_tls, "configured", False):
         return
     swe.set_ephe_path(EPHE_PATH)
     swe.set_sid_mode(swe.SIDM_LAHIRI, 0, 0)
-    _configured = True
+    _tls.configured = True
 
 
 def calc_flags() -> int:

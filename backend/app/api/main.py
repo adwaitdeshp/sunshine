@@ -1,0 +1,140 @@
+"""FastAPI service: thin HTTP layer over the engine and the rule interpreter.
+
+Run: uvicorn app.api.main:app --reload --port 8000   (from backend/)
+"""
+from __future__ import annotations
+
+import os
+import re
+from contextlib import asynccontextmanager
+from datetime import datetime
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field, field_validator
+
+from ..engine import compute_kundli, place_from_coords, resolve_place
+from ..interpret import interpret
+from ..interpret.llm import get_provider
+from .places import search_places
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    search_places("de")  # build the in-memory city index once at startup
+    yield
+
+
+app = FastAPI(title="Sunshine Kundli API", version="0.1.0", lifespan=lifespan)
+origins = [o for o in os.environ.get("SUNSHINE_CORS_ORIGINS", "http://localhost:3000").split(",") if o]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+
+DATE_RE = re.compile(r"^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*$")
+TIME_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?\s*$")
+
+
+def parse_date(s: str) -> tuple[int, int, int]:
+    m = DATE_RE.match(s)
+    if not m:
+        raise ValueError("Date must be DD/MM/YYYY")
+    d, mo, y = map(int, m.groups())
+    datetime(y, mo, d)  # validates calendar date
+    return y, mo, d
+
+
+def parse_time(s: str) -> tuple[int, int, int]:
+    m = TIME_RE.match(s)
+    if not m:
+        raise ValueError("Time must be HH:MM:SS (24h) or hh:mm:ss AM/PM")
+    h, mi, sec, ampm = int(m[1]), int(m[2]), int(m[3] or 0), (m[4] or "").upper()
+    if ampm:
+        if not 1 <= h <= 12:
+            raise ValueError("12-hour time needs an hour from 1 to 12")
+        h = (h % 12) + (12 if ampm == "PM" else 0)
+    if not (0 <= h < 24 and 0 <= mi < 60 and 0 <= sec < 60):
+        raise ValueError("Time out of range")
+    return h, mi, sec
+
+
+class PlaceIn(BaseModel):
+    name: str | None = None
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class BirthIn(BaseModel):
+    date: str = Field(examples=["15/08/1947"])
+    time: str = Field(examples=["00:00:00", "12:00:00 AM"])
+    place: PlaceIn | None = None
+    place_query: str | None = None
+    node: Literal["true", "mean"] = "true"
+    sunrise_mode: Literal["drik", "hindu"] = "drik"
+    fold: Literal[0, 1] = 0
+
+    @field_validator("date")
+    @classmethod
+    def _d(cls, v):
+        parse_date(v)
+        return v
+
+    @field_validator("time")
+    @classmethod
+    def _t(cls, v):
+        parse_time(v)
+        return v
+
+
+def _compute(b: BirthIn) -> dict:
+    if b.place:
+        place = place_from_coords(b.place.latitude, b.place.longitude, b.place.name)
+    elif b.place_query:
+        place = resolve_place(b.place_query, prefer_online=os.environ.get("SUNSHINE_NOMINATIM", "1") == "1")
+    else:
+        raise HTTPException(422, "Provide place (lat/lon) or place_query")
+    y, mo, d = parse_date(b.date)
+    h, mi, s = parse_time(b.time)
+    try:
+        return compute_kundli(datetime(y, mo, d, h, mi, s), place, node=b.node,
+                              sunrise_mode=b.sunrise_mode, fold=b.fold)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/api/config")
+def config():
+    name = os.environ.get("SUNSHINE_LLM_PROVIDER", "").strip().lower() or None
+    return {"llm_provider": name, "nominatim": os.environ.get("SUNSHINE_NOMINATIM", "1") == "1"}
+
+
+@app.get("/api/places")
+def places(q: str = Query(min_length=1, max_length=80), limit: int = Query(8, ge=1, le=20)):
+    return {"results": search_places(q, limit)}
+
+
+@app.post("/api/kundli")
+def kundli(b: BirthIn):
+    k = _compute(b)
+    return {"kundli": k, "interpretation": interpret(k)}
+
+
+@app.post("/api/narrative")
+def narrative(b: BirthIn):
+    """Recomputes the chart server-side and hands the exact JSON to the LLM."""
+    try:
+        provider = get_provider()
+    except (ImportError, ValueError) as e:
+        raise HTTPException(503, f"LLM provider unavailable: {e}") from e
+    if provider is None:
+        raise HTTPException(503, "No LLM provider configured (set SUNSHINE_LLM_PROVIDER).")
+    k = _compute(b)
+    rules = interpret(k)
+    try:
+        text = provider.narrate(k, rules)
+    except Exception as e:  # provider/network errors surface as 502
+        raise HTTPException(502, f"{provider.name} error: {e}") from e
+    return {"provider": provider.name, "model": provider.model, "markdown": text}

@@ -83,3 +83,16 @@ def test_historical_dst_and_gap():
         to_utc(datetime(2024, 3, 10, 2, 30), "America/New_York")
     # India used +05:30 in 1947 but +06:30 war time in 1943 (Kolkata)
     assert to_utc(datetime(1943, 6, 1, 12), "Asia/Kolkata").utc_offset_hours == 6.5
+
+
+def test_lahiri_in_worker_threads():
+    """Swiss Ephemeris settings are thread-local; FastAPI runs sync handlers in a pool."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def moon_nak(_):
+        k = compute_kundli(datetime(1947, 8, 15, 0, 0, 0), DELHI, now_utc=NOW)
+        return k["meta"]["ayanamsa_value"], next(g for g in k["grahas"] if g["graha"] == "Moon")["nakshatra"]["name"]
+
+    with ThreadPoolExecutor(4) as ex:
+        results = set(ex.map(moon_nak, range(8)))
+    assert results == {(23.125451, "Pushya")}

@@ -1,6 +1,6 @@
-# Sunshine — calculation engine (step 2)
+# Sunshine — backend
 
-Sidereal (Lahiri) Vedic engine on Swiss Ephemeris. No frontend yet.
+Sidereal (Lahiri) Vedic engine on Swiss Ephemeris, a Parashari rule interpreter, and a FastAPI service.
 
 ## Setup
 ```bash
@@ -11,6 +11,22 @@ python scripts/verify_chart.py                     # default sample: 15/08/1947 
 python scripts/verify_chart.py --date DD/MM/YYYY --time "HH:MM:SS" --place "City, Country" --json out.json
 python -m pytest -q
 ```
+
+## API
+```bash
+uvicorn app.api.main:app --reload --port 8000
+```
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/places?q=ako` | City type-ahead from bundled GeoNames cities5000 (Nominatim forbids autocomplete) |
+| `POST /api/kundli` | `{date: "DD/MM/YYYY", time: "HH:MM:SS" or "hh:mm:ss AM", place: {name, latitude, longitude}}` (or `place_query`), optional `node`, `sunrise_mode`, `fold` → `{kundli, interpretation}` |
+| `POST /api/narrative` | Same input; recomputes the chart server-side and passes the exact JSON + rule reading to an LLM |
+| `GET /api/config` | Which optional features are on |
+
+Environment: `SUNSHINE_LLM_PROVIDER=anthropic|gemini` (off when unset; install `requirements-llm.txt`; Anthropic uses `ANTHROPIC_API_KEY` or `ant auth login`, model `SUNSHINE_ANTHROPIC_MODEL`, default `claude-opus-5-5`; Gemini uses `GEMINI_API_KEY`, `SUNSHINE_GEMINI_MODEL`), `SUNSHINE_NOMINATIM=0` to skip Nominatim for `place_query`, `SUNSHINE_CORS_ORIGINS`.
+
+## Interpretation (`app/interpret`)
+Offline Parashari rules over the engine JSON: dignities (exaltation, moolatrikona, own, friend/enemy), a transparent strength heuristic (not Shadbala), house-lord placements, yogas (Gajakesari, Budhaditya, Pancha Mahapurusha, Raja, Dhana, Yogakaraka, Viparita, Parivartana, Neecha Bhanga, Kemadruma), Mangal dosha, dasha-lord and gochar readings. Every factor carries a `basis` naming the placements it used. `llm.py` is the optional narrative hook.
 
 ## Settings fixed by design
 - `swe.set_sid_mode(SIDM_LAHIRI)`, every `calc_ut` with `FLG_SIDEREAL`; Swiss Ephemeris data files in `ephe/` (not the Moshier fallback).
@@ -32,5 +48,7 @@ app/engine/panchang.py    vara, tithi, nakshatra, yoga, karana (+ end times)
 app/engine/dasha.py       Vimshottari MD/AD/PD
 app/engine/transits.py    Gochar from Chandra Lagna, Sade Sati
 app/engine/kundli.py      compute_kundli() → one JSON dict
+app/interpret/            Parashari rules + optional LLM narrative hook
+app/api/                  FastAPI app and city autocomplete index
 scripts/verify_chart.py   CLI verification
 ```
