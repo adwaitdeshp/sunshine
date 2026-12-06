@@ -17,7 +17,7 @@ from .transits import compute_transits, sade_sati
 from .zodiac import dms, nakshatra_info, navamsa_sign, sign_block, sign_index
 
 ENGINE_VERSION = "0.1.0"
-from ..brand import COPYRIGHT, CREATOR  # noqa: E402
+from ..brand import COPYRIGHT, CREATOR, LICENSE_NAME, SOURCE_URL  # noqa: E402
 
 
 def _chart(lagna_sign: int, placements: dict[str, int]) -> dict:
@@ -60,6 +60,8 @@ def compute_kundli(local_birth: datetime, place: Place, node: str = "true",
         "meta": {
             "created_by": CREATOR,
             "copyright": COPYRIGHT,
+            "license": LICENSE_NAME,
+            "source_code": SOURCE_URL,
             "engine_version": ENGINE_VERSION,
             "swisseph_version": swe.version,
             "ephemeris_path": eph.EPHE_PATH,

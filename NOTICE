@@ -1,9 +1,21 @@
 Sunshine Kundli
-Copyright (c) 2026 Adwait Deshpande. All rights reserved.
+Copyright (C) 2026 Adwait Deshpande
 
 Created by Adwait Deshpande.
 
-This product uses the Swiss Ephemeris (pyswisseph), Copyright (c) Astrodienst AG,
-which is licensed under the GNU AGPL or the Swiss Ephemeris Professional License.
-The licence under which Sunshine itself is distributed must be chosen before any
-public release; any licence chosen must keep this copyright and credit notice.
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.
+
+Source code: https://github.com/adwaitdeshp/sunshine
+Anyone who runs a modified version as a network service must offer its users
+the complete corresponding source code (AGPL section 13).
+
+Additional term under AGPL section 7(b): the author attribution
+"Created by Adwait Deshpande" must be preserved in the user interface and in
+the output of any copy or modified version of this program.
+
+This product uses the Swiss Ephemeris (pyswisseph) and its data files,
+Copyright (C) Astrodienst AG, Switzerland, used under the GNU AGPL.

@@ -1,0 +1,11 @@
+# Render Blueprint: Render > New > Blueprint > pick this repo > Apply.
+# One free web service built from /Dockerfile. Created by Adwait Deshpande.
+services:
+  - type: web
+    name: sunshine-kundli
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
