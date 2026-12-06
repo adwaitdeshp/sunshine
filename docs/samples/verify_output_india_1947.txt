@@ -1,0 +1,36 @@
+────────────────────────────────────────────────────────────────────────
+ Birth   : 1947-08-15T00:00:00+05:30  (UTC 1947-08-14T18:30:00+00:00, offset +5.5h)
+ Place   : New Delhi, IN  [geonames]
+           lat 28.6214, lon 77.2148, tz Asia/Kolkata
+ JD (UT) : 2432412.27083333   Ayanamsa (Lahiri): 23°07'32"
+────────────────────────────────────────────────────────────────────────
+ ★ VERIFY THESE AGAINST DRIK PANCHANG
+   Lagna          : Vrishabha (Taurus) 7°44'34"  (Krittika pada 4)
+   Vara (sunrise) : Guruvara (Thursday)  ← civil day is Shukravara (Friday); birth is before sunrise
+                    Vedic day: sunrise 05:49:06 on 1947-08-14 → next sunrise 05:49:39 on 1947-08-15
+   Moon Nakshatra : Pushya pada 1 (lord Saturn), Moon Karka (Cancer) 3°59'01"
+   Mahadasha now  : Mars  (2025-09-10 → 2032-09-10)
+   Antardasha     : Rahu  (2026-02-06 → 2027-02-24)
+   Pratyantardasha: Venus  (2026-10-10 → 2026-12-13)
+   Dasha balance  : Saturn 18y 0m 26.8d at birth
+────────────────────────────────────────────────────────────────────────
+ Panchang: Krishna Trayodashi (ends 1947-08-15T00:00), Yoga Siddhi, Karana Vanija
+────────────────────────────────────────────────────────────────────────
+ Graha   Sign                        Degree  Hs  Nakshatra         Pd  D9                   R  C
+ Sun     Karka (Cancer)           27°59'20"   3  Ashlesha           4  Meena (Pisces)       -   
+ Moon    Karka (Cancer)            3°59'01"   3  Pushya             1  Simha (Leo)          -   
+ Mars    Mithuna (Gemini)          7°27'22"   2  Ardra              1  Dhanu (Sagittarius)  -  -
+ Mercury Karka (Cancer)           13°40'27"   3  Pushya             4  Vrishchika (Scorpio) -  -
+ Jupiter Tula (Libra)             25°52'40"   6  Vishakha           2  Vrishabha (Taurus)   -  -
+ Venus   Karka (Cancer)           22°33'40"   3  Ashlesha           2  Makara (Capricorn)   -  C
+ Saturn  Karka (Cancer)           20°28'23"   3  Ashlesha           2  Makara (Capricorn)   -  C
+ Rahu    Vrishabha (Taurus)        5°44'45"   1  Krittika           3  Kumbha (Aquarius)    R   
+ Ketu    Vrishchika (Scorpio)      5°44'45"   7  Anuradha           1  Simha (Leo)          R   
+────────────────────────────────────────────────────────────────────────
+ Transits as of 2026-12-06T23:37 (from Chandra Lagna Karka (Cancer)):
+   Jupiter Simha (Leo)               2°43'27"  house 2 from Moon
+   Saturn  Meena (Pisces)           13°42'42"  house 9 from Moon
+   Rahu    Makara (Capricorn)       29°04'23"  house 7 from Moon
+   Ketu    Karka (Cancer)           29°04'23"  house 1 from Moon
+   Sade Sati: not active
+────────────────────────────────────────────────────────────────────────
